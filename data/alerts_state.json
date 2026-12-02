@@ -1,18 +1,15 @@
 {
-  "as_of": "2026-11-30",
+  "as_of": "2026-12-01",
   "lists": {
     "flipped": [],
     "dwm": [
       "A",
-      "AAPL",
-      "AIZ",
-      "CAH",
-      "CB",
       "DD",
-      "EG",
-      "GILD",
-      "MMM",
-      "WELL"
+      "DRI",
+      "LH",
+      "LYV",
+      "NDAQ",
+      "VRSN"
     ],
     "above": [
       "A",
@@ -23,7 +20,6 @@
       "AJG",
       "ALLE",
       "AMGN",
-      "AWK",
       "BBY",
       "BDX",
       "BIIB",
@@ -76,30 +72,22 @@
       "WRB"
     ],
     "sma": [
-      "AAPL",
-      "ADP",
-      "AIZ",
-      "AJG",
-      "AWK",
-      "BDX",
+      "A",
       "CDW",
       "DIS",
       "DRI",
       "EXPD",
-      "GILD",
       "IDXX",
-      "JKHY",
+      "LH",
       "MAS",
-      "MRSH",
       "MSI",
-      "PG",
       "PTC",
-      "REGN",
       "TECH",
-      "VRSN",
-      "WRB",
-      "ZBH"
+      "VRSN"
     ],
-    "rsi": []
+    "rsi": [
+      "DRI",
+      "MSI"
+    ]
   }
 }
