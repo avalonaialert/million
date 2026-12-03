@@ -63,6 +63,7 @@ class Signal:
     change_pct: float
     chart: str
     streak: dict[str, int] = field(default_factory=dict)  # tab key -> trading days in the list
+    trend_ok: bool = False  # passes the global ADX rising + PSAR bullish filter
 
 
 def heikin_ashi(df: pd.DataFrame) -> pd.DataFrame:
@@ -246,6 +247,86 @@ def rsi_stats(close: np.ndarray) -> tuple[float, float]:
     return float(values[-1]), float(ma[-1])
 
 
+ADX_PERIOD = 14  # DI length and ADX smoothing (TradingView's DMI defaults)
+PSAR_START, PSAR_INCREMENT, PSAR_MAX = 0.02, 0.02, 0.2
+
+
+def rma(values: np.ndarray, period: int) -> np.ndarray:
+    """Wilder's moving average, seeded with a simple average of the first `period` values
+    that aren't NaN (leading NaNs are skipped)."""
+    out = np.full(len(values), np.nan)
+    first = int(np.argmax(~np.isnan(values))) if (~np.isnan(values)).any() else len(values)
+    start = first + period - 1
+    if start >= len(values):
+        return out
+    out[start] = values[first:start + 1].mean()
+    for i in range(start + 1, len(values)):
+        out[i] = (out[i - 1] * (period - 1) + values[i]) / period
+    return out
+
+
+def adx(high: np.ndarray, low: np.ndarray, close: np.ndarray, period: int = ADX_PERIOD) -> np.ndarray:
+    """ADX as TradingView's ta.dmi(period, period): Wilder-smoothed +DI/-DI and their DX."""
+    n = len(close)
+    up, down = np.full(n, np.nan), np.full(n, np.nan)
+    up[1:], down[1:] = high[1:] - high[:-1], low[:-1] - low[1:]
+    plus_dm = np.where(np.isnan(up), np.nan, np.where((up > down) & (up > 0), up, 0.0))
+    minus_dm = np.where(np.isnan(down), np.nan, np.where((down > up) & (down > 0), down, 0.0))
+    prev_close = np.concatenate(([np.nan], close[:-1]))
+    true_range = np.where(
+        np.isnan(prev_close), high - low,
+        np.maximum.reduce([high - low, np.abs(high - prev_close), np.abs(low - prev_close)]),
+    )
+    with np.errstate(invalid="ignore", divide="ignore"):
+        tr_avg = rma(true_range, period)
+        plus = 100 * rma(plus_dm, period) / tr_avg
+        minus = 100 * rma(minus_dm, period) / tr_avg
+        total = plus + minus
+        return 100 * rma(np.abs(plus - minus) / np.where(total == 0, 1, total), period)
+
+
+def psar(
+    high: np.ndarray, low: np.ndarray, close: np.ndarray,
+    start: float = PSAR_START, increment: float = PSAR_INCREMENT, maximum: float = PSAR_MAX,
+) -> np.ndarray:
+    """Parabolic SAR, following TradingView's ta.sar (NaN on the first bar)."""
+    out = np.full(len(close), np.nan)
+    if len(close) < 2:
+        return out
+    if close[1] > close[0]:
+        below, extreme, result = True, high[1], low[0]
+    else:
+        below, extreme, result = False, low[1], high[0]
+    accel = start
+    for i in range(1, len(close)):
+        result += accel * (extreme - result)
+        first_bar = False
+        if below and result > low[i]:
+            first_bar, below, result, extreme, accel = True, False, max(high[i], extreme), low[i], start
+        elif not below and result < high[i]:
+            first_bar, below, result, extreme, accel = True, True, min(low[i], extreme), high[i], start
+        if not first_bar:
+            if below and high[i] > extreme:
+                extreme, accel = high[i], min(accel + increment, maximum)
+            elif not below and low[i] < extreme:
+                extreme, accel = low[i], min(accel + increment, maximum)
+        if below:
+            result = min(result, low[i - 1], low[i - 2] if i > 1 else low[i - 1])
+        else:
+            result = max(result, high[i - 1], high[i - 2] if i > 1 else high[i - 1])
+        out[i] = result
+    return out
+
+
+def trend_filter_flags(ha: pd.DataFrame) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Global filter on daily Heikin Ashi candles, per bar: (passes, ADX, PSAR). Passes = ADX
+    above the previous bar's ADX and the Heikin Ashi close above the Parabolic SAR."""
+    high, low, close = (ha[col].to_numpy(dtype=float) for col in ("high", "low", "close"))
+    adx_values = adx(high, low, close)
+    sar = psar(high, low, close)
+    return rising_flags(adx_values) & (close > sar), adx_values, sar  # NaN compares False
+
+
 def rising_flags(values: np.ndarray, direction: np.ndarray | None = None) -> np.ndarray:
     """Per bar: value higher than the previous bar (and, with a direction, bullish on both bars)."""
     prev = np.concatenate(([np.nan], values[:-1]))
@@ -351,6 +432,10 @@ class Result:
     signal: Signal | None  # set for every bullish stock
     mtf: MultiTimeframe | None = None  # set when analyzed with multi=True
     detail: dict | None = None  # last CHART_BARS bars for the pop-up chart (multi=True)
+    trend_ok: bool = False  # global filter: daily ADX rising and close above PSAR (Heikin Ashi)
+    adx: float = float("nan")  # latest daily ADX
+    adx_prev: float = float("nan")  # previous day's ADX
+    psar: float = float("nan")  # latest Parabolic SAR
 
 
 def rounded(values) -> list[float | None]:
@@ -405,6 +490,11 @@ def analyze_frame(
     close = df["Close"].to_numpy()
     sma3 = ha["close"].rolling(3).mean().to_numpy()
     sma9 = ha["close"].rolling(9).mean().to_numpy()
+    trend_ok, adx_values, sar = trend_filter_flags(ha)
+    trend = {
+        "trend_ok": bool(trend_ok[-1]), "adx": float(adx_values[-1]),
+        "adx_prev": float(adx_values[-2]), "psar": float(sar[-1]),
+    }
     mtf = None
     detail = None
     if multi:
@@ -453,13 +543,14 @@ def analyze_frame(
             (name, kind): map_to_days(dates, tf_flags.get(name, {}).get(kind, {}), name == "weekly")
             for name in ("weekly", "monthly") for kind in ("st", "rsi")
         }
+        # Every list also requires the global ADX/PSAR filter on each of those days.
         streaks = {
-            "flipped": streak(st_up),  # within the current bull run, the Supertrend rising each day
-            "rising": streak(above & st_up & rising_flags(sma3) & rising_flags(sma9)),
-            "above": streak(above),
-            "mtf": streak(st_up & tf_day["weekly", "st"] & tf_day["monthly", "st"]),
-            "sma": streak(sma_condition_flags(ha["close"])),
-            "rsi": streak((daily_rsi > RSI_LEVEL) & (daily_rsi > daily_rsi_ma)
+            "flipped": streak(trend_ok & st_up),  # within the current bull run, the Supertrend rising each day
+            "rising": streak(trend_ok & above & st_up & rising_flags(sma3) & rising_flags(sma9)),
+            "above": streak(trend_ok & above),
+            "mtf": streak(trend_ok & st_up & tf_day["weekly", "st"] & tf_day["monthly", "st"]),
+            "sma": streak(trend_ok & sma_condition_flags(ha["close"])),
+            "rsi": streak(trend_ok & (daily_rsi > RSI_LEVEL) & (daily_rsi > daily_rsi_ma)
                           & tf_day["weekly", "rsi"] & tf_day["monthly", "rsi"]),
         }
         mtf = MultiTimeframe(
@@ -473,7 +564,7 @@ def analyze_frame(
             **steps,
         )
     if direction[-1] != 1:
-        return Result(last_date, False, False, None, mtf, detail)
+        return Result(last_date, False, False, None, mtf, detail, **trend)
     # NaN (e.g. no volume yet this year) compares False, so it never passes.
     above_band = bool(line[-1] > upper[-1])
 
@@ -496,8 +587,9 @@ def analyze_frame(
         change_pct=float((close[-1] / close[-2] - 1) * 100),
         chart=mini_chart(ha, line, direction, upper, years),
         streak=mtf.streak if mtf else {},
+        trend_ok=trend["trend_ok"],
     )
-    return Result(last_date, True, above_band, signal, mtf, detail)
+    return Result(last_date, True, above_band, signal, mtf, detail, **trend)
 
 
 @dataclass
@@ -825,8 +917,10 @@ def render(
             f'<td class="chips">{chips}</td>',
         ]))
 
-    series = [{"d": day, "n": len(stocks)} for day, stocks in sorted(history.items())]
-    prev = series[-2]["n"] if len(series) > 1 else None
+    days = sorted(history)
+    prior = history[days[-2]] if len(days) > 1 else []
+    # Compare with the prior day's filtered count; days saved before the filter existed have no trend_ok.
+    prev = sum(bool(x["trend_ok"]) for x in prior) if prior and "trend_ok" in prior[0] else None
     delta = len(signals) - prev if prev is not None else 0
     if prev is None:
         delta_text = ""
@@ -921,6 +1015,7 @@ body {
 .asof { color: var(--ink-2); font-size: 13px; display: flex; align-items: center; gap: 6px; }
 .asof::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--up); }
 .updated { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.filter-note { color: var(--muted); font-size: 12px; margin: -8px 0 16px; }
 .lookup { margin-left: auto; position: relative; display: flex; align-items: center; }
 .lookup input {
   width: 280px; max-width: 100%; padding: 8px 34px 8px 32px; border-radius: 9px; border: 1px solid var(--ring);
@@ -1197,6 +1292,7 @@ dialog.detail::backdrop { background: rgba(0,0,0,.55); }
       <div class="kpi-foot">%%DELTA%%</div>
     </button>
   </section>
+  <p class="filter-note">Every list shows only stocks whose daily ADX (14) is above yesterday&rsquo;s and whose close is above the Parabolic SAR (0.02 / 0.02 / 0.2), both on Heikin Ashi candles.</p>
 
   <div class="main">
     <nav class="tabs" role="tablist" aria-orientation="vertical" aria-label="Lists">
@@ -2220,27 +2316,34 @@ def main() -> int:
     signals = filtered(current)
 
     # Save today's list first so the "flipped since listed" tab also covers today's symbols.
+    # The history keeps every over-band stock, before the global filter, so re-entry checks
+    # still see stocks that were listed on days they failed ADX/PSAR.
     history = save_signals(signals, args.signals_file, as_of, args.keep_days)
     flipped = find_flipped(current, history, as_of)
     watched = len({stock["symbol"] for stocks in history.values() for stock in stocks})
+
+    # Global filter for every list: daily ADX rising and close above the Parabolic SAR.
+    passing = [r for r in current if r.trend_ok]
+    signals = [s for s in signals if s.trend_ok]
+    flipped = [f for f in flipped if f.signal.trend_ok]
 
     companies_path = args.data_dir / "companies.json"
     companies = json.loads(companies_path.read_text(encoding="utf-8")) if companies_path.exists() else {}
     rising = find_rising(signals)
     # Stocks whose Supertrend is rising on at least one timeframe; the page filters further.
     mtfs = sorted(
-        (r.mtf for r in current if r.mtf and any(v.rising for v in r.mtf.steps.values())),
+        (r.mtf for r in passing if r.mtf and any(v.rising for v in r.mtf.steps.values())),
         key=lambda m: m.symbol,
     )
     # Chart data for every current stock, so the lookup box can chart any symbol.
     details = {r.detail["sym"]: r.detail for r in current if r.detail}
     # Stocks meeting at least one SMA condition; the page filters further.
     smas = sorted(
-        (r.mtf for r in current if r.mtf and any(r.mtf.sma_conditions.values())), key=lambda m: m.symbol
+        (r.mtf for r in passing if r.mtf and any(r.mtf.sma_conditions.values())), key=lambda m: m.symbol
     )
     # Stocks meeting at least one RSI condition; the page filters further.
     rsis = sorted(
-        (r.mtf for r in current if r.mtf and any(r.mtf.rsi_conditions.values())), key=lambda m: m.symbol
+        (r.mtf for r in passing if r.mtf and any(r.mtf.rsi_conditions.values())), key=lambda m: m.symbol
     )
     page = render(
         signals, rising, flipped, mtfs, smas, rsis, details, companies, history, watched, len(current), bullish,
@@ -2262,6 +2365,7 @@ def main() -> int:
     )
     if any(new.values()):
         print("New: " + "; ".join(f"{ALERT_LISTS[k]}: {', '.join(v)}" for k, v in new.items() if v))
+    print(f"Global filter (ADX rising, close above PSAR): {len(passing)} of {len(current)} stocks pass")
     print(
         f"{len(signals)} of {len(current)} stocks have a bullish Supertrend above the "
         f"VWAP upper band ({bullish} bullish), {len(rising)} of them increasing; {len(flipped)} of {watched} listed symbols "
