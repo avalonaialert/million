@@ -14,6 +14,7 @@
     "ADP",
     "CDW",
     "DGX",
+    "EW",
     "FDS",
     "OMC",
     "TGT",
@@ -30,6 +31,7 @@
     "ADP",
     "CDW",
     "DGX",
+    "EW",
     "FDS",
     "GWW",
     "OMC",
@@ -40,17 +42,15 @@
   ],
   "sma": [
     "ADP",
-    "BALL",
     "CDW",
     "DGX",
+    "GRMN",
     "MRNA",
     "OMC",
     "TGT",
-    "TRV",
     "VRSN"
   ],
   "rsi": [
-    "DGX",
     "TGT",
     "VRSN"
   ]
