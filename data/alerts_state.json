@@ -93,7 +93,6 @@
       "DIS",
       "DRI",
       "EW",
-      "EXPD",
       "FDS",
       "GWW",
       "LH",
@@ -127,7 +126,6 @@
       "DIS",
       "DRI",
       "ECL",
-      "EL",
       "EXPD",
       "GRMN",
       "LH",
@@ -155,8 +153,7 @@
       "EXPD",
       "LH",
       "MSI",
-      "TGT",
-      "VRSN"
+      "TGT"
     ]
   }
 }
