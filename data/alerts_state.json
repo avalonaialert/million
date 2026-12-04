@@ -2,6 +2,7 @@
   "as_of": "2026-12-04",
   "lists": {
     "flipped": [
+      "A",
       "ADP",
       "AMGN",
       "CRWD",
@@ -25,6 +26,7 @@
       "WELL"
     ],
     "rising": [
+      "A",
       "ADP",
       "ALLE",
       "AMGN",
@@ -53,11 +55,13 @@
       "WAT"
     ],
     "dwm": [
+      "A",
       "AMGN",
       "BIIB",
       "CPAY",
       "DGX",
       "DRI",
+      "ECL",
       "EVRG",
       "LH",
       "LYV",
@@ -80,6 +84,7 @@
       "AWK",
       "BBY",
       "BIIB",
+      "CBOE",
       "CDW",
       "CPAY",
       "CRL",
@@ -98,6 +103,7 @@
       "OMC",
       "PG",
       "REGN",
+      "SJM",
       "TGT",
       "TRV",
       "V",
@@ -119,6 +125,7 @@
       "DGX",
       "DIS",
       "DRI",
+      "ECL",
       "EL",
       "EXPD",
       "GRMN",
@@ -126,6 +133,7 @@
       "MA",
       "MAS",
       "MMM",
+      "MRNA",
       "MSI",
       "NDAQ",
       "OMC",
@@ -134,6 +142,7 @@
       "REGN",
       "SHW",
       "TGT",
+      "TRV",
       "V",
       "VRSN",
       "WAT",
@@ -141,12 +150,13 @@
     ],
     "rsi": [
       "BIIB",
+      "DGX",
       "DRI",
       "EXPD",
       "LH",
       "MSI",
-      "NDAQ",
-      "TGT"
+      "TGT",
+      "VRSN"
     ]
   }
 }

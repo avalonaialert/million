@@ -1,34 +1,57 @@
 {
   "flipped": [
     "ADP",
+    "DGX",
+    "DOC",
     "FDS",
     "FTNT",
     "GEN",
-    "OMC"
+    "OMC",
+    "TGT",
+    "VTR"
   ],
   "rising": [
     "ADP",
     "CDW",
+    "DGX",
     "FDS",
     "OMC",
+    "TGT",
+    "TRV",
     "VRSN"
   ],
   "dwm": [
+    "DGX",
+    "TGT",
+    "TRV",
     "VRSN"
   ],
   "above": [
     "ADP",
     "CDW",
+    "DGX",
     "FDS",
     "GWW",
     "OMC",
+    "SJM",
+    "TGT",
+    "TRV",
     "VRSN"
   ],
   "sma": [
     "ADP",
+    "BALL",
     "CDW",
+    "DGX",
+    "MRNA",
     "OMC",
+    "TGT",
+    "TRV",
     "VRSN"
   ],
-  "rsi": []
+  "rsi": [
+    "DGX",
+    "TGT",
+    "VRSN"
+  ]
 }
