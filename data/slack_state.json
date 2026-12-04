@@ -1,0 +1,34 @@
+{
+  "flipped": [
+    "ADP",
+    "FDS",
+    "FTNT",
+    "GEN",
+    "OMC"
+  ],
+  "rising": [
+    "ADP",
+    "CDW",
+    "FDS",
+    "OMC",
+    "VRSN"
+  ],
+  "dwm": [
+    "VRSN"
+  ],
+  "above": [
+    "ADP",
+    "CDW",
+    "FDS",
+    "GWW",
+    "OMC",
+    "VRSN"
+  ],
+  "sma": [
+    "ADP",
+    "CDW",
+    "OMC",
+    "VRSN"
+  ],
+  "rsi": []
+}
