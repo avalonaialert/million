@@ -21,14 +21,12 @@
     "FDS",
     "OMC",
     "TGT",
-    "TRV",
-    "VRSN"
+    "TRV"
   ],
   "dwm": [
     "DGX",
     "TGT",
-    "TRV",
-    "VRSN"
+    "TRV"
   ],
   "above": [
     "ADP",
@@ -42,8 +40,7 @@
     "OMC",
     "SJM",
     "TGT",
-    "TRV",
-    "VRSN"
+    "TRV"
   ],
   "sma": [
     "ADP",
