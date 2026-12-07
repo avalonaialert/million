@@ -4,6 +4,7 @@
     "DGX",
     "DOC",
     "FDS",
+    "FFIV",
     "FTNT",
     "GEN",
     "OMC",
@@ -13,6 +14,7 @@
   "rising": [
     "ADP",
     "BBY",
+    "CBOE",
     "CDW",
     "DGX",
     "EW",
@@ -31,6 +33,7 @@
   "above": [
     "ADP",
     "BBY",
+    "CBOE",
     "CDW",
     "DGX",
     "EW",
@@ -47,8 +50,8 @@
     "BBY",
     "CDW",
     "DGX",
-    "GRMN",
-    "MRNA",
+    "FOX",
+    "FOXA",
     "OMC",
     "TGT",
     "VRSN"
