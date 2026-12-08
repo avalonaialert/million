@@ -24,7 +24,6 @@
       "BIIB",
       "CBOE",
       "CDW",
-      "CPAY",
       "DIS",
       "EW",
       "MA",
@@ -33,15 +32,17 @@
       "NDAQ",
       "OMC",
       "PANW",
+      "PG",
       "REGN",
       "SN",
       "TGT",
+      "TYL",
       "V"
     ],
     "dwm": [
       "A",
       "AMGN",
-      "CPAY",
+      "HST",
       "LYV",
       "MA",
       "MO",
@@ -50,7 +51,6 @@
       "SN",
       "TGT",
       "V",
-      "WAT",
       "WELL"
     ],
     "above": [
@@ -80,8 +80,8 @@
       "SN",
       "TGT",
       "TRV",
+      "TYL",
       "V",
-      "WAT",
       "WTW"
     ],
     "sma": [
@@ -101,6 +101,7 @@
       "FOX",
       "FOXA",
       "HST",
+      "ICE",
       "LH",
       "MA",
       "MO",
@@ -123,11 +124,9 @@
     "rsi": [
       "BIIB",
       "EXPD",
-      "LH",
       "NDAQ",
       "PANW",
-      "SN",
-      "TGT"
+      "SN"
     ]
   }
 }
