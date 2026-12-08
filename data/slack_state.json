@@ -18,6 +18,7 @@
     "NDAQ",
     "OMC",
     "PANW",
+    "REGN",
     "TGT"
   ],
   "dwm": [
@@ -37,6 +38,7 @@
     "NDAQ",
     "OMC",
     "PANW",
+    "REGN",
     "SJM",
     "TGT",
     "TRV"
@@ -52,6 +54,7 @@
     "FOXA",
     "NDAQ",
     "OMC",
+    "REGN",
     "TGT"
   ],
   "rsi": [
