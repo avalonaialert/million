@@ -10,19 +10,23 @@
   ],
   "rising": [
     "ADP",
+    "BIIB",
     "CBOE",
     "CDW",
     "DIS",
     "EW",
+    "NDAQ",
     "OMC",
     "PANW",
     "TGT"
   ],
   "dwm": [
+    "NDAQ",
     "TGT"
   ],
   "above": [
     "ADP",
+    "BIIB",
     "CBOE",
     "CDW",
     "DGX",
@@ -30,6 +34,7 @@
     "EW",
     "FDS",
     "GWW",
+    "NDAQ",
     "OMC",
     "PANW",
     "SJM",
@@ -38,16 +43,20 @@
   ],
   "sma": [
     "ADP",
+    "BIIB",
     "CDW",
     "DGX",
     "DIS",
     "FDS",
     "FOX",
     "FOXA",
+    "NDAQ",
     "OMC",
     "TGT"
   ],
   "rsi": [
+    "BIIB",
+    "NDAQ",
     "PANW"
   ]
 }
