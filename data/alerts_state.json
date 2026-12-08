@@ -7,13 +7,12 @@
       "ADP",
       "AMGN",
       "BMY",
+      "FDS",
       "FFIV",
       "FTNT",
       "MA",
       "OMC",
       "PANW",
-      "SN",
-      "TGT",
       "WELL"
     ],
     "rising": [
@@ -26,6 +25,7 @@
       "CDW",
       "DIS",
       "EW",
+      "FDS",
       "MA",
       "MRNA",
       "MSCI",
@@ -34,8 +34,6 @@
       "PANW",
       "PG",
       "REGN",
-      "SN",
-      "TGT",
       "V"
     ],
     "dwm": [
@@ -47,8 +45,6 @@
       "MO",
       "MRNA",
       "NDAQ",
-      "SN",
-      "TGT",
       "V",
       "WELL"
     ],
@@ -120,7 +116,6 @@
     ],
     "rsi": [
       "BIIB",
-      "EXPD",
       "LH",
       "LYV",
       "NDAQ",

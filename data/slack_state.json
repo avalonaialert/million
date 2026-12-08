@@ -2,11 +2,11 @@
   "flipped": [
     "ABNB",
     "ADP",
+    "FDS",
     "FFIV",
     "FTNT",
     "OMC",
-    "PANW",
-    "TGT"
+    "PANW"
   ],
   "rising": [
     "ADP",
@@ -15,15 +15,14 @@
     "CDW",
     "DIS",
     "EW",
+    "FDS",
     "NDAQ",
     "OMC",
     "PANW",
-    "REGN",
-    "TGT"
+    "REGN"
   ],
   "dwm": [
-    "NDAQ",
-    "TGT"
+    "NDAQ"
   ],
   "above": [
     "ADP",
