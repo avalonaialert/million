@@ -2,35 +2,27 @@
   "flipped": [
     "ABNB",
     "ADP",
-    "DGX",
-    "FDS",
     "FFIV",
     "FTNT",
-    "GEN",
     "OMC",
-    "TGT",
-    "VTR"
+    "PANW",
+    "TGT"
   ],
   "rising": [
     "ADP",
     "CBOE",
     "CDW",
-    "DGX",
     "DIS",
     "EW",
-    "FDS",
     "OMC",
-    "TGT",
-    "TRV"
+    "PANW",
+    "TGT"
   ],
   "dwm": [
-    "DGX",
-    "TGT",
-    "TRV"
+    "TGT"
   ],
   "above": [
     "ADP",
-    "BBY",
     "CBOE",
     "CDW",
     "DGX",
@@ -39,24 +31,24 @@
     "FDS",
     "GWW",
     "OMC",
+    "PANW",
     "SJM",
     "TGT",
     "TRV"
   ],
   "sma": [
     "ADP",
-    "BBY",
     "CDW",
     "DGX",
     "DIS",
+    "FDS",
     "FOX",
     "FOXA",
     "OMC",
-    "TGT",
-    "VRSN"
+    "TGT"
   ],
   "rsi": [
-    "DGX",
+    "PANW",
     "TGT"
   ]
 }
