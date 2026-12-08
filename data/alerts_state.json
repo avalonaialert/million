@@ -36,7 +36,6 @@
       "REGN",
       "SN",
       "TGT",
-      "TYL",
       "V"
     ],
     "dwm": [
@@ -80,7 +79,6 @@
       "SN",
       "TGT",
       "TRV",
-      "TYL",
       "V",
       "WTW"
     ],
@@ -107,7 +105,6 @@
       "MO",
       "MSCI",
       "NDAQ",
-      "NUE",
       "OMC",
       "PG",
       "REGN",
@@ -124,6 +121,7 @@
     "rsi": [
       "BIIB",
       "EXPD",
+      "LYV",
       "NDAQ",
       "PANW",
       "SN"
