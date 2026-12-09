@@ -23,6 +23,8 @@ from zoneinfo import ZoneInfo
 import numpy as np
 import pandas as pd
 
+import finviz_news
+
 # Only the most recent bars are needed. Heikin Ashi open and ATR are recursive,
 # but their dependence on old bars fades quickly, so 400 bars is plenty.
 LOOKBACK_BARS = 400
@@ -34,6 +36,10 @@ DETAIL_BARS = 180
 STALE_DAYS = 7
 # Saved TradingView chart layout that stock links open (with the stock's symbol filled in).
 TRADINGVIEW_LAYOUT = "R6fMef6E"
+
+
+def finviz_url(symbol: str) -> str:
+    return f"https://finviz.com/stock?t={symbol}"
 
 
 def tradingview_url(symbol: str) -> str:
@@ -64,6 +70,8 @@ class Signal:
     chart: str
     streak: dict[str, int] = field(default_factory=dict)  # tab key -> trading days in the list
     trend_ok: bool = False  # passes the global ADX rising + PSAR bullish filter
+    adx_up: bool = False  # daily ADX above yesterday's
+    psar_ok: bool = False  # Heikin Ashi close above the Parabolic SAR
 
 
 def heikin_ashi(df: pd.DataFrame) -> pd.DataFrame:
@@ -424,6 +432,37 @@ class MultiTimeframe:
         return {"d": self.daily, "w": self.weekly, "m": self.monthly}
 
 
+# How far back Bullish Re-entry looks for a day in Above VWAP · Rising.
+REENTRY_MONTHS = 5
+# How far back Reversal Watch looks for a day with the Supertrend above the VWAP upper band.
+WATCH_MONTHS = 5
+
+
+@dataclass
+class Cycle:
+    """A stock's latest day in Above VWAP · Rising (within REENTRY_MONTHS) that was followed
+    by a bearish Supertrend flip, and what the Supertrend did after that."""
+    was_rising: str  # that day
+    turned_bearish: str  # first bearish day after it
+    bull_since: str | None  # first day of the current bull run, or None while still bearish
+
+
+def rising_cycle(dates: np.ndarray, direction: np.ndarray, rising: np.ndarray) -> Cycle | None:
+    """Find the Cycle from per-bar Above VWAP · Rising flags; None if the stock wasn't in that
+    list in the last REENTRY_MONTHS months or hasn't turned bearish since."""
+    bear = np.flatnonzero(direction == -1)
+    if not len(bear):
+        return None
+    cutoff = (pd.Timestamp(dates[-1]) - pd.DateOffset(months=REENTRY_MONTHS)).strftime("%Y-%m-%d")
+    # Rising days before the latest bearish bar always have a bearish flip after them.
+    candidates = np.flatnonzero(rising[:bear[-1]] & (dates[:bear[-1]] >= cutoff))
+    if not len(candidates):
+        return None
+    last = candidates[-1]
+    bull_since = dates[bear[-1] + 1] if direction[-1] == 1 else None
+    return Cycle(dates[last], dates[bear[bear > last][0]], bull_since)
+
+
 @dataclass
 class Result:
     last_date: str
@@ -436,6 +475,22 @@ class Result:
     adx: float = float("nan")  # latest daily ADX
     adx_prev: float = float("nan")  # previous day's ADX
     psar: float = float("nan")  # latest Parabolic SAR
+    cycle: Cycle | None = None  # last Above VWAP · Rising run followed by a bearish flip
+    reentry: bool = False  # in Bullish Re-entry today
+    watch: "BearWatch | None" = None  # in Reversal Watch today
+
+
+@dataclass
+class BearWatch:
+    """Bearish Supertrend today, after the Supertrend was above the VWAP upper band within
+    WATCH_MONTHS months."""
+    last_above: str  # latest day the (bullish) Supertrend was above the VWAP upper band
+    bear_since: str  # first day of the current bearish run
+    bear_days: int  # candles in the current bearish run (today = 1)
+    supertrend: float  # today's (bearish) Supertrend line
+    gap_pct: float  # close vs the Supertrend line, % (negative: how far below the flip level)
+    adx_up: bool
+    sma_days: int = 0  # trading days in a row SMA 3, 9 and 20 have all risen (today = 1)
 
 
 def rounded(values) -> list[float | None]:
@@ -491,9 +546,34 @@ def analyze_frame(
     sma3 = ha["close"].rolling(3).mean().to_numpy()
     sma9 = ha["close"].rolling(9).mean().to_numpy()
     trend_ok, adx_values, sar = trend_filter_flags(ha)
+    st_up = rising_flags(line, direction)
+    above = (direction == 1) & (line > upper)
+    # Above VWAP · Rising on each day, without the global filter (Bullish Re-entry looks back
+    # at it). NaN compares False, so it never passes.
+    rising = above & st_up & rising_flags(sma3) & rising_flags(sma9)
+    cycle = rising_cycle(dates, direction, rising)
+    watch = None
+    sma20 = ha["close"].rolling(20).mean().to_numpy()
+    # Reversal Watch also needs SMA 3, 9 and 20 (Heikin Ashi close) all rising today.
+    smas_up = rising_flags(sma3) & rising_flags(sma9) & rising_flags(sma20)
+    if direction[-1] == -1 and smas_up[-1]:
+        cutoff = (pd.Timestamp(dates[-1]) - pd.DateOffset(months=WATCH_MONTHS)).strftime("%Y-%m-%d")
+        was_above = np.flatnonzero(above & (dates >= cutoff))  # NaN band compares False
+        if len(was_above):
+            bulls = np.flatnonzero(direction == 1)
+            start = bulls[-1] + 1 if len(bulls) else 0
+            watch = BearWatch(
+                last_above=dates[was_above[-1]], bear_since=dates[start], bear_days=int(len(direction) - start),
+                supertrend=float(line[-1]), gap_pct=float((close[-1] / line[-1] - 1) * 100),
+                adx_up=bool(adx_values[-1] > adx_values[-2]),
+                sma_days=streak(smas_up),
+            )
     trend = {
         "trend_ok": bool(trend_ok[-1]), "adx": float(adx_values[-1]),
-        "adx_prev": float(adx_values[-2]), "psar": float(sar[-1]),
+        "adx_prev": float(adx_values[-2]), "psar": float(sar[-1]), "cycle": cycle,
+        # Bullish again after the bearish flip, with the Supertrend, ADX and PSAR all bullish today.
+        "reentry": bool(cycle and cycle.bull_since and st_up[-1] and trend_ok[-1]),
+        "watch": watch,
     }
     mtf = None
     detail = None
@@ -522,9 +602,9 @@ def analyze_frame(
                 for k, label in list(enumerate(bars.index))[-keep:]
             }
             labels = [label.strftime(fmt) for label in bars.index]
-            st_up = rising_flags(line_tf, dir_tf)
+            tf_up = rising_flags(line_tf, dir_tf)
             rsi_ok = (values > RSI_LEVEL) & (values > ma)
-            tf_flags[name] = {"st": dict(zip(labels, st_up)), "rsi": dict(zip(labels, rsi_ok))}
+            tf_flags[name] = {"st": dict(zip(labels, tf_up)), "rsi": dict(zip(labels, rsi_ok))}
         nan2 = (float("nan"), float("nan"))
         rsi_d, rsi_d_ma = rsi_stats(ha["close"].to_numpy())
         rsi_w, rsi_w_ma = rsi_stats(tf_close["weekly"]) if len(tf_close["weekly"]) else nan2
@@ -536,8 +616,6 @@ def analyze_frame(
         detail["rw"] = tf_rsi.get("weekly", {})
         detail["rm"] = tf_rsi.get("monthly", {})
         # Days in each tab's list (its default filters), counted back from today.
-        st_up = rising_flags(line, direction)
-        above = (direction == 1) & (line > upper)
         daily_rsi_ma = pd.Series(daily_rsi).rolling(RSI_MA_PERIOD).mean().to_numpy()
         tf_day = {
             (name, kind): map_to_days(dates, tf_flags.get(name, {}).get(kind, {}), name == "weekly")
@@ -546,7 +624,7 @@ def analyze_frame(
         # Every list also requires the global ADX/PSAR filter on each of those days.
         streaks = {
             "flipped": streak(trend_ok & st_up),  # within the current bull run, the Supertrend rising each day
-            "rising": streak(trend_ok & above & st_up & rising_flags(sma3) & rising_flags(sma9)),
+            "rising": streak(trend_ok & rising),
             "above": streak(trend_ok & above),
             "mtf": streak(trend_ok & st_up & tf_day["weekly", "st"] & tf_day["monthly", "st"]),
             "sma": streak(trend_ok & sma_condition_flags(ha["close"])),
@@ -588,38 +666,17 @@ def analyze_frame(
         chart=mini_chart(ha, line, direction, upper, years),
         streak=mtf.streak if mtf else {},
         trend_ok=trend["trend_ok"],
+        adx_up=bool(adx_values[-1] > adx_values[-2]),
+        psar_ok=bool(ha["close"].iloc[-1] > sar[-1]),
     )
     return Result(last_date, True, above_band, signal, mtf, detail, **trend)
 
 
-@dataclass
-class Flipped:
-    signal: Signal
-    in_today: bool
-    days_listed: int
-    first_listed: str
-    last_listed: str
-
-
-def find_flipped(results: list[Result], history: dict[str, list[dict]], as_of: str) -> list[Flipped]:
-    """Symbols ever saved in signals.json that turned bullish again after first being
-    listed (the current bull run began after the first listed date) and whose
-    Supertrend line rose on today's bar."""
-    listed: dict[str, list[str]] = {}
-    for day, stocks in sorted(history.items()):
-        for stock in stocks:
-            listed.setdefault(stock["symbol"], []).append(day)
-    today = {stock["symbol"] for stock in history.get(as_of, [])}
-    flipped = []
-    for r in results:
-        s = r.signal
-        if not s or s.date != as_of or s.symbol not in listed:
-            continue
-        days = listed[s.symbol]
-        # st_change_pct is NaN on the flip bar itself, so that never counts as rising.
-        if s.bull_since > days[0] and s.st_change_pct > 0:
-            flipped.append(Flipped(s, s.symbol in today, len(days), days[0], days[-1]))
-    return sorted(flipped, key=lambda f: (f.signal.bars_in_trend, f.signal.symbol))
+def find_reentry(results: list[Result]) -> list[Result]:
+    """Bullish Re-entry: in Above VWAP · Rising within the last REENTRY_MONTHS months, then the
+    Supertrend flipped bearish and back to bullish, and today the Supertrend and ADX are rising
+    and PSAR is bullish. Newest bull runs first."""
+    return sorted((r for r in results if r.reentry), key=lambda r: (r.signal.bars_in_trend, r.signal.symbol))
 
 
 def find_rising(signals: list[Signal]) -> list[Signal]:
@@ -639,6 +696,7 @@ def stock_cell(symbol: str, companies: dict[str, str]) -> str:
     return (
         f'<td class="stock" data-v="{sym}">'
         f'<a href="{html.escape(tradingview_url(symbol))}" target="_blank" rel="noopener">{sym}</a>'
+        f'<a class="fv" href="{html.escape(finviz_url(symbol))}" target="_blank" rel="noopener">Finviz</a>'
         f'<span title="{name}">{name}</span></td>'
     )
 
@@ -662,6 +720,24 @@ def change_cell(value: float) -> str:
 
 def delta_cell(value: float) -> str:
     return f'<td class="num delta" data-v="{value}">{pct(value)}</td>'
+
+
+def adx_slope_cell(adx: tuple[float, float] | None) -> str:
+    """Slope of the daily ADX (today minus yesterday, in ADX points), with today's ADX in grey.
+    Sorts by the slope."""
+    value, prev = adx or (float("nan"), float("nan"))
+    slope = value - prev
+    if slope != slope:  # NaN: not enough history
+        return '<td class="num" data-v="-1000"><span class="tf na">&mdash;</span></td>'
+    tone, arrow = ("up", "&#9650;") if slope > 0 else ("bear", "&#9660;")
+    return (
+        f'<td class="num" data-v="{slope}"><span class="tf {tone}">{arrow} {slope:+.2f}</span>'
+        f' <span class="dim">{value:.1f}</span></td>'
+    )
+
+
+def date_cell(day: str) -> str:
+    return f'<td data-v="{day}" class="date">{day}</td>'
 
 
 def bars_cell(bars: int, scale: int) -> str:
@@ -791,46 +867,61 @@ def pack_details(details: dict[str, dict], companies: dict[str, str]) -> dict:
 
 
 def render(
-    signals: list[Signal], rising: list[Signal], flipped: list[Flipped], mtfs: list[MultiTimeframe],
+    signals: list[Signal], rising: list[Signal], signals_any_adx: list[Signal], rising_any_adx: list[Signal],
+    flipped: list[Result], bears: list[Result], mtfs: list[MultiTimeframe],
     smas: list[MultiTimeframe], rsis: list[MultiTimeframe],
-    details: dict[str, dict], companies: dict[str, str],
+    details: dict[str, dict], companies: dict[str, str], adx: dict[str, tuple[float, float]],
     history: dict[str, list[dict]], watched: int, total: int, bullish: int,
     as_of: str, period: int, multiplier: float, band: float,
 ) -> str:
-    everyone = signals + rising + [f.signal for f in flipped]
+    """adx: symbol -> (today's daily ADX, yesterday's), for the ADX slope column in every tab.
+    signals_any_adx / rising_any_adx: the two Above VWAP lists with only the PSAR half of the
+    global filter; their rows carry data-adx so the page can drop the ADX half on request."""
+    everyone = signals_any_adx + rising_any_adx + [r.signal for r in flipped]
     # Runs longer than ~3 months show as a full bar.
     scale = min(max((s.bars_in_trend for s in everyone), default=1), 60)
 
     flipped_rows = [
-        row(f.signal.symbol, companies, [
-            stock_cell(f.signal.symbol, companies),
-            num_cell(f.signal.close, f"{f.signal.close:,.2f}"),
-            change_cell(f.signal.change_pct),
-            days_cell(f.signal.streak.get("flipped", 0)),
-            delta_cell(f.signal.st_change_pct),
-            bars_cell(f.signal.bars_in_trend, scale),
-            f'<td data-v="{f.first_listed}" class="date">{f.first_listed}</td>',
-            num_cell(f.days_listed, str(f.days_listed)),
-            f'<td data-v="{int(f.in_today)}">'
-            + ('<span class="tag">Listed</span>' if f.in_today else '<span class="dim">&mdash;</span>')
-            + "</td>",
-            f'<td class="spark-cell">{f.signal.chart}</td>',
+        row(r.signal.symbol, companies, [
+            stock_cell(r.signal.symbol, companies),
+            num_cell(r.signal.close, f"{r.signal.close:,.2f}"),
+            change_cell(r.signal.change_pct),
+            days_cell(r.signal.streak.get("flipped", 0)),
+            adx_slope_cell((r.adx, r.adx_prev)),
+            bars_cell(r.signal.bars_in_trend, scale),
+            f'<td class="spark-cell">{r.signal.chart}</td>',
         ])
-        for f in flipped
+        for r in flipped
     ]
+    # Reversal Watch: no global filter (these stocks are bearish, so PSAR is usually bearish too).
+    bear_rows = []
+    for r in bears:
+        w, sym = r.watch, r.detail["sym"]
+        det = details.get(sym, {})
+        bear_rows.append(row(sym, companies, [
+            stock_cell(sym, companies),
+            num_cell(det.get("close", 0), f"{det['close']:,.2f}" if det else ""),
+            change_cell(det.get("chg", 0.0)),
+            adx_slope_cell((r.adx, r.adx_prev)),
+            num_cell(w.sma_days, str(w.sma_days)),
+            num_cell(w.supertrend, f"{w.supertrend:,.2f}"),
+            delta_cell(w.gap_pct),
+            f'<td class="spark-cell">{r.mtf.chart if r.mtf else ""}</td>',
+        ]))
     rising_rows = [
         row(s.symbol, companies, [
             stock_cell(s.symbol, companies),
             num_cell(s.close, f"{s.close:,.2f}"),
             change_cell(s.change_pct),
             days_cell(s.streak.get("rising", 0)),
+            adx_slope_cell(adx.get(s.symbol)),
             delta_cell(s.st_change_pct),
             delta_cell(s.sma3_change_pct),
             delta_cell(s.sma9_change_pct),
             bars_cell(s.bars_in_trend, scale),
             f'<td class="spark-cell">{s.chart}</td>',
-        ])
-        for s in rising
+        ], attrs=f' data-adx="{int(s.adx_up)}"')
+        for s in rising_any_adx
     ]
     signal_rows = [
         row(s.symbol, companies, [
@@ -838,10 +929,11 @@ def render(
             num_cell(s.close, f"{s.close:,.2f}"),
             change_cell(s.change_pct),
             days_cell(s.streak.get("above", 0)),
+            adx_slope_cell(adx.get(s.symbol)),
             bars_cell(s.bars_in_trend, scale),
             f'<td class="spark-cell">{s.chart}</td>',
-        ], fresh=s.bars_in_trend <= 3)
-        for s in signals
+        ], fresh=s.bars_in_trend <= 3, attrs=f' data-adx="{int(s.adx_up)}"')
+        for s in signals_any_adx
     ]
 
     mtf_rows = [
@@ -850,6 +942,7 @@ def render(
             num_cell(m.close, f"{m.close:,.2f}"),
             change_cell(m.change_pct),
             days_cell(m.streak.get("mtf", 0)),
+            adx_slope_cell(adx.get(m.symbol)),
             trend_cell(m.daily),
             trend_cell(m.weekly),
             trend_cell(m.monthly),
@@ -865,6 +958,7 @@ def render(
             num_cell(m.close, f"{m.close:,.2f}"),
             change_cell(m.change_pct),
             days_cell(m.streak.get("sma", 0)),
+            adx_slope_cell(adx.get(m.symbol)),
             *(sma_cell(m.sma_change[p]) for p in SMA_PERIODS),
             *(gap_cell(m.sma_gap(f, s)) for f, s in SMA_PAIRS),
         ], attrs="".join(f' data-{k}="{int(v)}"' for k, v in m.sma_conditions.items()))
@@ -878,6 +972,7 @@ def render(
             num_cell(m.close, f"{m.close:,.2f}"),
             change_cell(m.change_pct),
             days_cell(m.streak.get("rsi", 0)),
+            adx_slope_cell(adx.get(m.symbol)),
             rsi_cell(m.rsi["d"]),
             rsi_ma_cell(m.rsi["d"], m.rsi["d_ma"]),
             rsi_cell(m.rsi["w"]),
@@ -891,7 +986,7 @@ def render(
 
     # Combined: which of the five tabs (default filters, Above VWAP Band excluded) each stock is in.
     tab_members = {
-        "Bullish Re-entry": {f.signal.symbol: f.signal.streak.get("flipped", 0) for f in flipped},
+        "Bullish Re-entry": {r.signal.symbol: r.signal.streak.get("flipped", 0) for r in flipped},
         "Above VWAP \u00b7 Rising": {x.symbol: x.streak.get("rising", 0) for x in rising},
         "Multi-Timeframe Rising": {m.symbol: m.streak.get("mtf", 0) for m in mtfs if all(v.rising for v in m.steps.values())},
         "SMA Gaining": {m.symbol: m.streak.get("sma", 0) for m in smas if all(m.sma_conditions.values())},
@@ -911,6 +1006,7 @@ def render(
             stock_cell(sym, companies),
             num_cell(det.get("close", 0), f"{det['close']:,.2f}" if det else ""),
             change_cell(det.get("chg", 0.0)),
+            adx_slope_cell(adx.get(sym)),
             f'<td class="num" data-v="{len(tabs)}"><span class="tab-count">'
             + "".join('<i class="on"></i>' if k < len(tabs) else "<i></i>" for k in range(len(tab_members)))
             + f'<b>{len(tabs)} / {len(tab_members)}</b></span></td>',
@@ -941,6 +1037,9 @@ def render(
         "WATCHED": str(watched),
         "FRESH": str(sum(s.bars_in_trend <= 3 for s in signals)),
         "FLIPPED_ROWS": "\n".join(flipped_rows),
+        "BEARS": str(len(bears)),
+        "WATCH_MONTHS": str(WATCH_MONTHS),
+        "BEAR_ROWS": "\n".join(bear_rows),
         "RISING_ROWS": "\n".join(rising_rows),
         "SIGNAL_ROWS": "\n".join(signal_rows),
         "MTF_ROWS": "\n".join(mtf_rows),
@@ -954,6 +1053,7 @@ def render(
         "COMBINED_COUNT": str(len(combined)),
         # Embedded as JSON; escape "</" so it can't close the script tag.
         "DETAILS": json.dumps(pack_details(details, companies), separators=(",", ":")).replace("</", "<\\/"),
+        "ADX_TH": '<th class="num" data-type="num" title="Slope of the daily ADX (14): today minus yesterday, in ADX points; today&rsquo;s ADX in grey">ADX slope</th>',
         "SYMBOL_OPTIONS": "".join(
             f'<option value="{html.escape(sym)}">{html.escape(companies.get(sym, ""))}</option>'
             for sym in sorted(details)
@@ -1033,7 +1133,7 @@ body {
 }
 
 /* KPI tiles */
-.kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; margin-bottom: 20px; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 20px; }
 .kpi {
   background: var(--surface); border: 1px solid var(--ring); border-radius: 12px;
   padding: 14px 16px; text-align: left; font: inherit; color: inherit; min-width: 0;
@@ -1060,6 +1160,8 @@ button.kpi[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset
 }
 .tab:hover { background: var(--surface); color: var(--ink); }
 .tab[aria-selected="true"] { background: var(--surface); color: var(--ink); border-color: var(--ring); box-shadow: inset 3px 0 0 var(--accent); }
+body:not(.show-extra) .extra { display: none; }
+.more-tabs { display: flex; align-items: center; gap: 6px; padding: 10px 12px; color: var(--muted); font-size: 12px; cursor: pointer; }
 .tab .count {
   font-size: 12px; font-variant-numeric: tabular-nums; color: var(--ink-2);
   background: var(--surface-2); border-radius: 999px; padding: 1px 8px;
@@ -1092,11 +1194,13 @@ th[data-type]:hover { color: var(--ink); }
 th[aria-sort="ascending"]::after { content: " \\25B2"; font-size: 9px; }
 th[aria-sort="descending"]::after { content: " \\25BC"; font-size: 9px; }
 .num { text-align: right; font-variant-numeric: tabular-nums; }
-.stock a { color: var(--ink); font-weight: 700; text-decoration: none; display: block; }
+.stock a { color: var(--ink); font-weight: 700; text-decoration: none; display: inline-block; }
+.stock a.fv { color: var(--muted); font-weight: 500; font-size: 11px; margin-left: 8px; }
+.stock a.fv:hover { color: var(--accent); text-decoration: underline; }
 .stock a:hover { color: var(--accent); }
 .stock span { display: block; color: var(--muted); font-size: 12px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
 tr.fresh td { background: var(--fresh); }
-tr.fresh .stock a::after {
+tr.fresh .stock a:not(.fv)::after {
   content: "NEW"; margin-left: 6px; font-size: 9px; font-weight: 700; letter-spacing: .05em;
   color: var(--accent); border: 1px solid var(--accent); border-radius: 4px; padding: 0 4px; vertical-align: 2px;
 }
@@ -1136,7 +1240,7 @@ td.chips { white-space: normal; }
 .empty { padding: 40px 16px; text-align: center; color: var(--muted); }
 
 /* Stock detail pop-up */
-.stock a, .spark-cell { cursor: pointer; }
+.stock a:not(.fv), .spark-cell { cursor: pointer; }
 .spark-cell:hover .spark { opacity: .8; }
 dialog.detail {
   width: min(1000px, calc(100vw - 32px)); max-width: none; padding: 0; border: 1px solid var(--ring);
@@ -1264,24 +1368,29 @@ dialog.detail::backdrop { background: rgba(0,0,0,.55); }
     <button class="kpi" data-tab="flipped">
       <div class="kpi-label">Bullish Re-entry</div>
       <div class="kpi-value">%%FLIPPED%%</div>
-      <div class="kpi-foot">of %%WATCHED%% symbols ever listed</div>
+      <div class="kpi-foot">of %%WATCHED%% that pulled back from Above VWAP &middot; Rising</div>
+    </button>
+    <button class="kpi" data-tab="bears">
+      <div class="kpi-label">Reversal Watch</div>
+      <div class="kpi-value">%%BEARS%%</div>
+      <div class="kpi-foot">Bearish, SMA 3/9/20 rising</div>
     </button>
     <button class="kpi" data-tab="rising">
       <div class="kpi-label">Above VWAP &middot; Rising</div>
       <div class="kpi-value">%%RISING%%</div>
       <div class="kpi-foot">ST, SMA 3 and SMA 9 rising</div>
     </button>
-    <button class="kpi" data-tab="mtf">
+    <button class="kpi extra" data-tab="mtf">
       <div class="kpi-label">Multi-Timeframe Rising</div>
       <div class="kpi-value">%%MTF_ALL%%</div>
       <div class="kpi-foot">Daily, weekly &amp; monthly Supertrend rising</div>
     </button>
-    <button class="kpi" data-tab="sma">
+    <button class="kpi extra" data-tab="sma">
       <div class="kpi-label">SMA Gaining</div>
       <div class="kpi-value">%%SMA_ALL%%</div>
       <div class="kpi-foot">All gaining &amp; stacked 3 &gt; &hellip; &gt; 200</div>
     </button>
-    <button class="kpi" data-tab="rsi">
+    <button class="kpi extra" data-tab="rsi">
       <div class="kpi-label">RSI 70</div>
       <div class="kpi-value">%%RSI_ALL%%</div>
       <div class="kpi-foot">D, W &amp; M RSI &gt; 70 and &gt; its SMA</div>
@@ -1297,12 +1406,14 @@ dialog.detail::backdrop { background: rgba(0,0,0,.55); }
   <div class="main">
     <nav class="tabs" role="tablist" aria-orientation="vertical" aria-label="Lists">
       <button class="tab" role="tab" id="tab-flipped" aria-controls="panel-flipped" aria-selected="true">Bullish Re-entry <span class="count">%%FLIPPED%%</span></button>
-      <button class="tab" role="tab" id="tab-rising" aria-controls="panel-rising" aria-selected="false" tabindex="-1">Above VWAP &middot; Rising <span class="count">%%RISING%%</span></button>
-      <button class="tab" role="tab" id="tab-mtf" aria-controls="panel-mtf" aria-selected="false" tabindex="-1">Multi-Timeframe Rising <span class="count" id="mtf-count">%%MTF_ALL%%</span></button>
-      <button class="tab" role="tab" id="tab-sma" aria-controls="panel-sma" aria-selected="false" tabindex="-1">SMA Gaining <span class="count" id="sma-count">%%SMA_ALL%%</span></button>
-      <button class="tab" role="tab" id="tab-rsi" aria-controls="panel-rsi" aria-selected="false" tabindex="-1">RSI 70 <span class="count" id="rsi-count">%%RSI_ALL%%</span></button>
-      <button class="tab" role="tab" id="tab-combined" aria-controls="panel-combined" aria-selected="false" tabindex="-1">Combined <span class="count">%%COMBINED_COUNT%%</span></button>
-      <button class="tab" role="tab" id="tab-signals" aria-controls="panel-signals" aria-selected="false" tabindex="-1">Above VWAP Band <span class="count">%%COUNT%%</span></button>
+      <button class="tab" role="tab" id="tab-bears" aria-controls="panel-bears" aria-selected="false" tabindex="-1">Reversal Watch <span class="count">%%BEARS%%</span></button>
+      <button class="tab" role="tab" id="tab-rising" aria-controls="panel-rising" aria-selected="false" tabindex="-1">Above VWAP &middot; Rising <span class="count" id="rising-count">%%RISING%%</span></button>
+      <button class="tab extra" role="tab" id="tab-mtf" aria-controls="panel-mtf" aria-selected="false" tabindex="-1">Multi-Timeframe Rising <span class="count" id="mtf-count">%%MTF_ALL%%</span></button>
+      <button class="tab extra" role="tab" id="tab-sma" aria-controls="panel-sma" aria-selected="false" tabindex="-1">SMA Gaining <span class="count" id="sma-count">%%SMA_ALL%%</span></button>
+      <button class="tab extra" role="tab" id="tab-rsi" aria-controls="panel-rsi" aria-selected="false" tabindex="-1">RSI 70 <span class="count" id="rsi-count">%%RSI_ALL%%</span></button>
+      <button class="tab extra" role="tab" id="tab-combined" aria-controls="panel-combined" aria-selected="false" tabindex="-1">Combined <span class="count">%%COMBINED_COUNT%%</span></button>
+      <button class="tab" role="tab" id="tab-signals" aria-controls="panel-signals" aria-selected="false" tabindex="-1">Above VWAP Band <span class="count" id="signals-count">%%COUNT%%</span></button>
+      <label class="more-tabs" title="Show Multi-Timeframe Rising, SMA Gaining, RSI 70 and Combined"><input type="checkbox" id="show-extra"> Show more tabs</label>
     </nav>
 
     <div>
@@ -1319,11 +1430,8 @@ dialog.detail::backdrop { background: rgba(0,0,0,.55); }
               <th class="num" data-type="num">Close</th>
               <th class="num" data-type="num">Day</th>
               <th class="num" data-type="num" title="Trading days in a row this stock has met the tab's default filters (today = 1)">Days</th>
-              <th class="num" data-type="num" title="Supertrend change vs previous candle">ST &Delta;</th>
-              <th class="num" data-type="num" title="Candles since the Supertrend turned bullish">Trend age</th>
-              <th data-type="text">First listed</th>
-              <th class="num" data-type="num" title="Days in signals.json">Days listed</th>
-              <th data-type="num">Today</th>
+              %%ADX_TH%%
+              <th class="num" data-type="num" title="Candles since the Supertrend turned bullish again">Trend age</th>
               <th>Last 40 candles</th>
             </tr></thead>
             <tbody>
@@ -1334,19 +1442,47 @@ dialog.detail::backdrop { background: rgba(0,0,0,.55); }
         </div>
       </section>
 
-      <section class="card panel" role="tabpanel" id="panel-rising" aria-labelledby="tab-rising" hidden>
+      <section class="card panel" role="tabpanel" id="panel-bears" aria-labelledby="tab-bears" hidden>
         <div class="panel-head">
-          <h2>Above VWAP &middot; Rising</h2>
+          <h2>Reversal Watch</h2>
           <input type="search" class="search" placeholder="Search" aria-label="Search symbol or company">
           <div class="legend"><span><i style="color:var(--series);border-top-style:dashed"></i>Supertrend</span><span><i style="color:var(--band)"></i>VWAP band</span></div>
         </div>
+        <p class="filter-note" style="margin:0 16px 8px">Supertrend bearish today, and the Supertrend was above the VWAP upper band at some point in the last %%WATCH_MONTHS%% months, and SMA 3, SMA 9 and SMA 20 are all rising today. Not filtered by ADX or PSAR. Sorted by how close the close is to the Supertrend (the level where it would turn bullish).</p>
         <div class="table-wrap">
-          <table data-sort="7">
+          <table data-sort="6" data-dir="descending">
+            <thead><tr>
+              <th data-type="text">Stock</th>
+              <th class="num" data-type="num">Close</th>
+              <th class="num" data-type="num">Day</th>
+              %%ADX_TH%%
+              <th class="num" data-type="num" title="Trading days in a row SMA 3, SMA 9 and SMA 20 (Heikin Ashi close) have all been rising (today = 1)">SMA 3/9/20 &uarr; days</th>
+              <th class="num" data-type="num" title="Today's (bearish) Supertrend line: a close above it turns the trend bullish">Supertrend</th>
+              <th class="num" data-type="num" title="Close vs the Supertrend line; closer to 0 = closer to turning bullish">To flip</th>
+              <th>Last 40 candles</th>
+            </tr></thead>
+            <tbody>
+%%BEAR_ROWS%%
+            </tbody>
+          </table>
+          <div class="empty" hidden>No stocks</div>
+        </div>
+      </section>
+      <section class="card panel" role="tabpanel" id="panel-rising" aria-labelledby="tab-rising" data-count="rising-count" hidden>
+        <div class="panel-head">
+          <h2>Above VWAP &middot; Rising</h2>
+          <input type="search" class="search" placeholder="Search" aria-label="Search symbol or company">
+          <label class="toggle" title="Off: also show stocks whose daily ADX fell today (close still above PSAR)"><input type="checkbox" class="tf-check" value="adx" checked> ADX rising</label>
+          <div class="legend"><span><i style="color:var(--series);border-top-style:dashed"></i>Supertrend</span><span><i style="color:var(--band)"></i>VWAP band</span></div>
+        </div>
+        <div class="table-wrap">
+          <table data-sort="8">
             <thead><tr>
               <th data-type="text">Stock</th>
               <th class="num" data-type="num">Close</th>
               <th class="num" data-type="num">Day</th>
               <th class="num" data-type="num" title="Trading days in a row this stock has met the tab's default filters (today = 1)">Days</th>
+              %%ADX_TH%%
               <th class="num" data-type="num" title="Supertrend change vs previous candle">ST &Delta;</th>
               <th class="num" data-type="num" title="SMA 3 change vs previous candle">SMA 3 &Delta;</th>
               <th class="num" data-type="num" title="SMA 9 change vs previous candle">SMA 9 &Delta;</th>
@@ -1381,6 +1517,7 @@ dialog.detail::backdrop { background: rgba(0,0,0,.55); }
               <th class="num" data-type="num">Close</th>
               <th class="num" data-type="num">Day</th>
               <th class="num" data-type="num" title="Trading days in a row this stock has met the tab's default filters (today = 1)">Days</th>
+              %%ADX_TH%%
               <th class="num" data-type="num" title="Daily Heikin Ashi Supertrend vs previous day">Daily ST</th>
               <th class="num" data-type="num" title="Weekly Heikin Ashi Supertrend vs previous week (current week in progress)">Weekly ST</th>
               <th class="num" data-type="num" title="Monthly Heikin Ashi Supertrend vs previous month (current month in progress)">Monthly ST</th>
@@ -1423,6 +1560,7 @@ dialog.detail::backdrop { background: rgba(0,0,0,.55); }
               <th class="num" data-type="num">Close</th>
               <th class="num" data-type="num">Day</th>
               <th class="num" data-type="num" title="Trading days in a row this stock has met the tab's default filters (today = 1)">Days</th>
+              %%ADX_TH%%
               <th class="num" data-type="num" title="SMA 3 of Heikin Ashi close vs previous day">SMA 3</th>
               <th class="num" data-type="num" title="SMA 9 of Heikin Ashi close vs previous day">SMA 9</th>
               <th class="num" data-type="num" title="SMA 20 of Heikin Ashi close vs previous day">SMA 20</th>
@@ -1467,6 +1605,7 @@ dialog.detail::backdrop { background: rgba(0,0,0,.55); }
               <th class="num" data-type="num">Close</th>
               <th class="num" data-type="num">Day</th>
               <th class="num" data-type="num" title="Trading days in a row this stock has met the tab's default filters (today = 1)">Days</th>
+              %%ADX_TH%%
               <th class="num" data-type="num" title="RSI 14 of daily Heikin Ashi close">Daily RSI</th>
               <th class="num" data-type="num" title="SMA 14 of daily RSI, and RSI minus that SMA">Daily RSI SMA</th>
               <th class="num" data-type="num" title="RSI 14 of weekly Heikin Ashi close (current week in progress)">Weekly RSI</th>
@@ -1488,11 +1627,12 @@ dialog.detail::backdrop { background: rgba(0,0,0,.55); }
           <input type="search" class="search" placeholder="Search" aria-label="Search symbol or company">
         </div>
         <div class="table-wrap">
-          <table data-sort="3" data-dir="descending">
+          <table data-sort="4" data-dir="descending">
             <thead><tr>
               <th data-type="text">Stock</th>
               <th class="num" data-type="num">Close</th>
               <th class="num" data-type="num">Day</th>
+              %%ADX_TH%%
               <th class="num" data-type="num" title="How many of the five tabs (Above VWAP Band excluded) list this stock, using each tab's default filters">Tabs</th>
               <th>In tabs (days in each)</th>
             </tr></thead>
@@ -1504,20 +1644,22 @@ dialog.detail::backdrop { background: rgba(0,0,0,.55); }
         </div>
       </section>
 
-      <section class="card panel" role="tabpanel" id="panel-signals" aria-labelledby="tab-signals" hidden>
+      <section class="card panel" role="tabpanel" id="panel-signals" aria-labelledby="tab-signals" data-count="signals-count" hidden>
         <div class="panel-head">
           <h2>Above VWAP Band</h2>
           <input type="search" class="search" placeholder="Search" aria-label="Search symbol or company">
+          <label class="toggle" title="Off: also show stocks whose daily ADX fell today (close still above PSAR)"><input type="checkbox" class="tf-check" value="adx" checked> ADX rising</label>
           <label class="toggle"><input type="checkbox" class="fresh-only"> New (%%FRESH%%)</label>
           <div class="legend"><span><i style="color:var(--series);border-top-style:dashed"></i>Supertrend</span><span><i style="color:var(--band)"></i>VWAP band</span></div>
         </div>
         <div class="table-wrap">
-          <table data-sort="4">
+          <table data-sort="5">
             <thead><tr>
               <th data-type="text">Stock</th>
               <th class="num" data-type="num">Close</th>
               <th class="num" data-type="num">Day</th>
               <th class="num" data-type="num" title="Trading days in a row this stock has met the tab's default filters (today = 1)">Days</th>
+              %%ADX_TH%%
               <th class="num" data-type="num" title="Candles since the Supertrend turned bullish">Trend age</th>
               <th>Last 40 candles</th>
             </tr></thead>
@@ -1573,13 +1715,25 @@ dialog.detail::backdrop { background: rgba(0,0,0,.55); }
     for (const k of kpis) k.setAttribute("aria-pressed", k.dataset.tab === id);
     history.replaceState(null, "", "#" + id);
   }
-  tabs.forEach((tab, i) => {
+  // Multi-Timeframe Rising, SMA Gaining, RSI 70 and Combined are hidden unless "Show more tabs" is on.
+  const extraBox = document.getElementById("show-extra");
+  function showExtra(on) {
+    document.body.classList.toggle("show-extra", on);
+    extraBox.checked = on;
+    try { localStorage.setItem("showExtraTabs", on ? "1" : "0"); } catch (e) {}
+    const cur = tabs.find(t => t.getAttribute("aria-selected") === "true");
+    if (!on && cur && cur.classList.contains("extra")) select("flipped");
+  }
+  extraBox.addEventListener("change", () => showExtra(extraBox.checked));
+  tabs.forEach(tab => {
     tab.addEventListener("click", () => select(tab.id.slice(4)));
     tab.addEventListener("keydown", e => {
       const step = {ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1}[e.key];
       if (!step) return;
       e.preventDefault();
-      select(tabs[(i + step + tabs.length) % tabs.length].id.slice(4), true);
+      const shown = tabs.filter(t => getComputedStyle(t).display !== "none");
+      const i = shown.indexOf(tab);
+      select(shown[(i + step + shown.length) % shown.length].id.slice(4), true);
     });
   });
   kpis.forEach(k => k.addEventListener("click", () => {
@@ -1587,6 +1741,9 @@ dialog.detail::backdrop { background: rgba(0,0,0,.55); }
     document.querySelector(".main").scrollIntoView({behavior: "smooth", block: "start"});
   }));
   const fromHash = tabs.find(t => "#" + t.id.slice(4) === location.hash);
+  let saved = false;
+  try { saved = localStorage.getItem("showExtraTabs") === "1"; } catch (e) {}
+  showExtra(saved || !!(fromHash && fromHash.classList.contains("extra")));
   select(fromHash ? fromHash.id.slice(4) : "flipped");
 
   /* ---------- Tables: sort + search ---------- */
@@ -1958,7 +2115,7 @@ dialog.detail::backdrop { background: rgba(0,0,0,.55); }
   }
 
   document.addEventListener("click", e => {
-    const target = e.target.closest(".stock a, .spark-cell");
+    const target = e.target.closest(".stock a:not(.fv), .spark-cell");
     if (!target || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
     const sym = target.closest("tr").cells[0].dataset.v;
     if (openDetail(sym)) e.preventDefault();
@@ -2101,7 +2258,7 @@ def signal_records(signals: list[Signal]) -> list[dict]:
         {
             k: round(v, 4) if isinstance(v, float) else v
             for k, v in asdict(s).items()
-            if k not in ("date", "chart", "st_change_pct", "sma3_change_pct", "sma9_change_pct", "streak")
+            if k not in ("date", "chart", "st_change_pct", "sma3_change_pct", "sma9_change_pct", "streak", "adx_up", "psar_ok")
         }
         for s in sorted(signals, key=lambda s: s.symbol)
     ]
@@ -2183,6 +2340,8 @@ def backfill(files: list[Path], days: int, args: argparse.Namespace) -> None:
 
 ALERT_LISTS = {
     "flipped": "Bullish Re-entry",
+    "bears": "Reversal Watch",
+    "rising": "Above VWAP · Rising",
     "dwm": "Multi-Timeframe Rising",
     "above": "Above VWAP Band",
     "sma": "SMA Gaining",
@@ -2210,6 +2369,71 @@ def update_alerts(
 
     write_alert_email(new, alert_path, details, companies, as_of)
     return new
+
+
+# A stock is posted to Slack the first time it is up more than this % on the day while in a tab.
+SLACK_MIN_GAIN = 2.0
+# Tabs whose stocks are posted to Slack (the email still covers every tab in ALERT_LISTS).
+SLACK_TABS = ("flipped", "bears")
+# Minimum day gain (%) to post a stock from each Slack tab; None posts every stock that joins.
+SLACK_TAB_MIN_GAIN = {"flipped": SLACK_MIN_GAIN, "bears": None}
+SITE_URL = "https://avalonaialert.github.io/million"
+
+
+def update_slack_alerts(
+    lists: dict[str, list[str]], state_path: Path, slack_path: Path | None,
+    details: dict[str, dict], companies: dict[str, str], as_of: str,
+) -> dict[str, list[str]]:
+    """Post each stock once per stay in a tab: the first run where it is in the tab and (for tabs
+    with a minimum in SLACK_TAB_MIN_GAIN) up more than that % on the day. A stock that leaves the tab can be posted again when it
+    returns. Saves who was posted; returns {list key: symbols posted this run}."""
+    posted = json.loads(state_path.read_text(encoding="utf-8")) if state_path.exists() else {}
+    to_post = {}
+    for key, syms in lists.items():
+        still_in = [s for s in posted.get(key, []) if s in syms]  # drop stocks that left the tab
+        floor = SLACK_TAB_MIN_GAIN.get(key)
+        to_post[key] = [
+            s for s in syms
+            if s not in still_in and s in details and (floor is None or details[s]["chg"] > floor)
+        ]
+        posted[key] = sorted(still_in + to_post[key])
+    posted = {key: posted[key] for key in lists}  # forget tabs that are no longer sent to Slack
+    state_path.write_text(json.dumps(posted, indent=2) + "\n", encoding="utf-8")
+    if slack_path and any(to_post.values()):
+        write_alert_slack(to_post, slack_path, details, companies, as_of)
+    return to_post
+
+
+def slack_escape(text: str) -> str:
+    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def write_alert_slack(
+    new: dict[str, list[str]], path: Path, details: dict[str, dict], companies: dict[str, str], as_of: str
+) -> None:
+    """Write the alert as a Slack mrkdwn message (sent by send_alert_slack.py)."""
+    now = datetime.now(ZoneInfo("America/New_York")).strftime("%-I:%M %p %Z")
+    def title(key: str) -> str:
+        floor = SLACK_TAB_MIN_GAIN.get(key)
+        return ALERT_LISTS[key] + (f" (up more than {floor:g}%)" if floor is not None else " (new)")
+
+    counts = ", ".join(f"{len(syms)} {ALERT_LISTS[key]}" for key, syms in new.items() if syms)
+    lines = [
+        f"*Alerts {as_of}: {slack_escape(counts)}*",
+        f"_Data as of {as_of}, run at {now}. Each stock is posted once while it stays in a tab._",
+    ]
+    for key, syms in new.items():
+        if not syms:
+            continue
+        lines += ["", f"*{slack_escape(title(key))}* ({len(syms)})"]
+        for sym in syms:
+            det = details.get(sym)
+            price = f" — {det['close']:,.2f} ({det['chg']:+.2f}%)" if det else ""
+            name = slack_escape(companies.get(sym, ""))
+            lines.append(f"• <{tradingview_url(sym)}|{slack_escape(sym)}> {name}{price}")
+            lines += finviz_news.slack_lines(sym, companies.get(sym, ""), slack_escape)
+    lines += ["", f"<{SITE_URL}|Open the dashboard>"]
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def write_alert_email(
@@ -2281,7 +2505,7 @@ def main() -> int:
     parser.add_argument(
         "--alert-file",
         type=Path,
-        help="write an alert email here (plain text, plus .html) when stocks newly join Bullish Re-entry, Multi-Timeframe Rising, Above VWAP Band, SMA Gaining or RSI 70",
+        help="write an alert email here (plain text, plus .html, plus .slack for Slack) when stocks newly join Bullish Re-entry, Above VWAP · Rising, Multi-Timeframe Rising, Above VWAP Band, SMA Gaining or RSI 70",
     )
     parser.add_argument(
         "--backfill",
@@ -2315,17 +2539,19 @@ def main() -> int:
     bullish = sum(r.bullish for r in current)
     signals = filtered(current)
 
-    # Save today's list first so the "flipped since listed" tab also covers today's symbols.
-    # The history keeps every over-band stock, before the global filter, so re-entry checks
-    # still see stocks that were listed on days they failed ADX/PSAR.
+    # The history keeps every over-band stock, before the global filter (with a trend_ok flag).
     history = save_signals(signals, args.signals_file, as_of, args.keep_days)
-    flipped = find_flipped(current, history, as_of)
-    watched = len({stock["symbol"] for stocks in history.values() for stock in stocks})
+    # Stocks that left Above VWAP · Rising for a bearish Supertrend within REENTRY_MONTHS.
+    watched = sum(r.cycle is not None for r in current)
 
     # Global filter for every list: daily ADX rising and close above the Parabolic SAR.
     passing = [r for r in current if r.trend_ok]
+    # The Above VWAP tabs can also show stocks failing only the ADX half (page toggle).
+    signals_any_adx = [s for s in signals if s.psar_ok]
     signals = [s for s in signals if s.trend_ok]
-    flipped = [f for f in flipped if f.signal.trend_ok]
+    flipped = find_reentry(passing)
+    # Reversal Watch: closest to turning bullish first.
+    bears = sorted((r for r in current if r.watch), key=lambda r: -r.watch.gap_pct)
 
     companies_path = args.data_dir / "companies.json"
     companies = json.loads(companies_path.read_text(encoding="utf-8")) if companies_path.exists() else {}
@@ -2345,14 +2571,17 @@ def main() -> int:
     rsis = sorted(
         (r.mtf for r in passing if r.mtf and any(r.mtf.rsi_conditions.values())), key=lambda m: m.symbol
     )
+    adx = {r.detail["sym"]: (r.adx, r.adx_prev) for r in current if r.detail}
     page = render(
-        signals, rising, flipped, mtfs, smas, rsis, details, companies, history, watched, len(current), bullish,
+        signals, rising, signals_any_adx, find_rising(signals_any_adx), flipped, bears, mtfs, smas, rsis, details, companies, adx, history, watched, len(current), bullish,
         as_of, args.period, args.multiplier, args.vwap_band,
     )
     args.output.write_text(page, encoding="utf-8")
 
     lists = {
-        "flipped": sorted(f.signal.symbol for f in flipped),
+        "flipped": sorted(r.signal.symbol for r in flipped),
+        "bears": sorted(r.detail["sym"] for r in bears),
+        "rising": sorted(s.symbol for s in rising),
         "dwm": [m.symbol for m in mtfs if all(v.rising for v in m.steps.values())],
         "above": sorted(s.symbol for s in signals),
         # SMA Gaining with its default filters: all six SMAs gaining and stacked 3 > 9 > 20 > 50 > 100 > 200.
@@ -2360,16 +2589,27 @@ def main() -> int:
         # RSI 70 with its default filters: daily, weekly and monthly RSI above 70 and above their SMA.
         "rsi": [m.symbol for m in rsis if all(m.rsi_conditions.values())],
     }
+    # Reversal Watch flip levels for the 9 AM pre-market check (premarket_alert.py).
+    (args.data_dir / "reversal_watch.json").write_text(json.dumps({
+        "as_of": as_of,
+        "stocks": {r.detail["sym"]: {"supertrend": round(r.watch.supertrend, 4), "close": r.detail["close"]} for r in bears},
+    }, indent=2) + "\n", encoding="utf-8")
     new = update_alerts(
         lists, args.data_dir / "alerts_state.json", args.alert_file, details, companies, as_of
     )
+    slack = update_slack_alerts(
+        {k: lists[k] for k in SLACK_TABS}, args.data_dir / "slack_state.json",
+        args.alert_file.with_suffix(".slack") if args.alert_file else None, details, companies, as_of,
+    )
+    if any(slack.values()):
+        print("Slack: " + "; ".join(f"{ALERT_LISTS[k]}: {', '.join(v)}" for k, v in slack.items() if v))
     if any(new.values()):
         print("New: " + "; ".join(f"{ALERT_LISTS[k]}: {', '.join(v)}" for k, v in new.items() if v))
     print(f"Global filter (ADX rising, close above PSAR): {len(passing)} of {len(current)} stocks pass")
     print(
         f"{len(signals)} of {len(current)} stocks have a bullish Supertrend above the "
-        f"VWAP upper band ({bullish} bullish), {len(rising)} of them increasing; {len(flipped)} of {watched} listed symbols "
-        f"flipped bullish since listed with a rising Supertrend; as of {as_of} -> {args.output}, {args.signals_file}"
+        f"VWAP upper band ({bullish} bullish), {len(rising)} of them increasing; {len(flipped)} of {watched} stocks that pulled "
+        f"back from Above VWAP · Rising are in Bullish Re-entry; as of {as_of} -> {args.output}, {args.signals_file}"
     )
     return 0
 

@@ -7,58 +7,5 @@
     "FTNT",
     "OMC",
     "PANW"
-  ],
-  "rising": [
-    "ADP",
-    "BIIB",
-    "CBOE",
-    "CDW",
-    "DIS",
-    "EW",
-    "FDS",
-    "NDAQ",
-    "OMC",
-    "PANW",
-    "REGN"
-  ],
-  "dwm": [
-    "NDAQ"
-  ],
-  "above": [
-    "ADP",
-    "BIIB",
-    "CBOE",
-    "CDW",
-    "DGX",
-    "DIS",
-    "EW",
-    "FDS",
-    "GWW",
-    "NDAQ",
-    "OMC",
-    "PANW",
-    "REGN",
-    "SJM",
-    "TGT",
-    "TRV"
-  ],
-  "sma": [
-    "ADP",
-    "BIIB",
-    "CDW",
-    "DGX",
-    "DIS",
-    "FDS",
-    "FOX",
-    "FOXA",
-    "NDAQ",
-    "OMC",
-    "REGN",
-    "TGT"
-  ],
-  "rsi": [
-    "BIIB",
-    "NDAQ",
-    "PANW"
   ]
 }
