@@ -16,13 +16,11 @@
       "OMC"
     ],
     "bears": [
-      "CVX",
       "DDOG",
       "NTAP",
       "NWS",
       "NWSA",
       "SCHW",
-      "URI",
       "XOM"
     ],
     "rising": [
@@ -36,7 +34,6 @@
       "ICE",
       "LH",
       "MA",
-      "MAR",
       "MRNA",
       "MSCI",
       "NDAQ",
@@ -49,11 +46,9 @@
       "AMGN",
       "DGX",
       "HLT",
-      "HST",
       "LH",
       "LYV",
       "MA",
-      "MAR",
       "MMM",
       "MRNA",
       "NDAQ",
@@ -66,7 +61,6 @@
       "BIIB",
       "CBOE",
       "CDW",
-      "CPAY",
       "DGX",
       "DIS",
       "FDS",
@@ -85,7 +79,6 @@
       "PANW",
       "PG",
       "REGN",
-      "SN",
       "TRV",
       "V",
       "WTW"
@@ -100,7 +93,6 @@
       "FDS",
       "FOX",
       "FOXA",
-      "HST",
       "ICE",
       "LH",
       "MA",
