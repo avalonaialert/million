@@ -21,6 +21,7 @@
       "NWS",
       "NWSA",
       "SCHW",
+      "URI",
       "XOM"
     ],
     "rising": [
@@ -65,7 +66,6 @@
       "DIS",
       "FDS",
       "GEN",
-      "GWW",
       "HLT",
       "ICE",
       "LH",
@@ -79,6 +79,7 @@
       "PANW",
       "PG",
       "REGN",
+      "RVTY",
       "TRV",
       "V",
       "WTW"
