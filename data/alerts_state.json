@@ -3,8 +3,7 @@
   "lists": {
     "flipped": [
       "ABNB",
-      "GD",
-      "GEN"
+      "GD"
     ],
     "bears": [
       "P"
@@ -12,14 +11,12 @@
     "rising": [
       "BIIB",
       "DIS",
-      "GEN",
       "ICE",
       "REGN"
     ],
     "dwm": [],
     "above": [
       "BIIB",
-      "DGX",
       "DIS",
       "FAST",
       "GEN",
@@ -37,7 +34,8 @@
       "ICE",
       "LYV",
       "NDAQ",
-      "REGN"
+      "REGN",
+      "VRSK"
     ],
     "rsi": [
       "BIIB"
