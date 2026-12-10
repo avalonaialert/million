@@ -3,54 +3,37 @@
   "lists": {
     "flipped": [
       "ABNB",
-      "ADP",
-      "FFIV",
       "FTNT",
       "GD",
       "GEN"
     ],
     "bears": [
-      "EXPE",
-      "NWS",
-      "P",
-      "URI"
+      "P"
     ],
     "rising": [
       "BIIB",
       "DIS",
       "GEN",
       "ICE",
-      "NDAQ",
       "REGN"
     ],
-    "dwm": [
-      "NDAQ"
-    ],
+    "dwm": [],
     "above": [
-      "ADP",
-      "AMGN",
       "BIIB",
       "CBOE",
-      "CDW",
       "DGX",
       "DIS",
       "GEN",
       "ICE",
-      "LH",
-      "MMM",
       "MRNA",
       "NDAQ",
-      "OMC",
       "PANW",
-      "PG",
       "REGN",
-      "RVTY",
       "V"
     ],
     "sma": [
       "ABNB",
       "BIIB",
-      "CBOE",
       "DIS",
       "FOX",
       "FOXA",
@@ -58,11 +41,10 @@
       "LYV",
       "NDAQ",
       "REGN",
-      "V"
+      "VRSK"
     ],
     "rsi": [
-      "BIIB",
-      "NDAQ"
+      "BIIB"
     ]
   }
 }
