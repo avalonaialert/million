@@ -1,118 +1,68 @@
 {
-  "as_of": "2026-12-09",
+  "as_of": "2026-12-10",
   "lists": {
     "flipped": [
       "ABNB",
       "ADP",
-      "AMGN",
-      "DGX",
-      "FDS",
+      "FFIV",
       "FTNT",
       "GD",
-      "GEN",
-      "LH",
-      "MA",
-      "MMM",
-      "OMC"
+      "GEN"
     ],
     "bears": [
-      "DDOG",
-      "NTAP",
+      "EXPE",
       "NWS",
-      "NWSA",
-      "SCHW",
-      "URI",
-      "XOM"
+      "P",
+      "URI"
     ],
     "rising": [
-      "ADP",
-      "CBOE",
-      "DGX",
+      "BIIB",
       "DIS",
-      "FDS",
       "GEN",
-      "HLT",
       "ICE",
-      "LH",
-      "MA",
-      "MRNA",
-      "MSCI",
       "NDAQ",
-      "OMC",
-      "REGN",
-      "V",
-      "WTW"
+      "REGN"
     ],
     "dwm": [
-      "AMGN",
-      "DGX",
-      "HLT",
-      "LH",
-      "LYV",
-      "MA",
-      "MMM",
-      "MRNA",
-      "NDAQ",
-      "V"
+      "NDAQ"
     ],
     "above": [
       "ADP",
       "AMGN",
-      "AWK",
       "BIIB",
       "CBOE",
       "CDW",
       "DGX",
       "DIS",
-      "FDS",
       "GEN",
-      "HLT",
       "ICE",
       "LH",
-      "MA",
-      "MAR",
       "MMM",
       "MRNA",
-      "MSCI",
       "NDAQ",
       "OMC",
       "PANW",
       "PG",
       "REGN",
       "RVTY",
-      "TRV",
-      "V",
-      "WTW"
+      "V"
     ],
     "sma": [
       "ABNB",
-      "ADP",
+      "BIIB",
       "CBOE",
-      "CME",
-      "DGX",
       "DIS",
-      "FDS",
       "FOX",
       "FOXA",
       "ICE",
-      "LH",
-      "MA",
-      "MAR",
-      "MSCI",
+      "LYV",
       "NDAQ",
-      "OMC",
       "REGN",
-      "SPGI",
-      "TRGP",
-      "V",
-      "WTW"
+      "V"
     ],
     "rsi": [
       "BIIB",
-      "LH",
-      "LYV",
-      "NDAQ",
-      "PANW"
+      "NDAQ"
     ]
   }
 }
