@@ -3,7 +3,6 @@
   "lists": {
     "flipped": [
       "ABNB",
-      "FTNT",
       "GD",
       "GEN"
     ],
@@ -22,6 +21,7 @@
       "BIIB",
       "DGX",
       "DIS",
+      "FAST",
       "GEN",
       "ICE",
       "MRNA",
@@ -39,8 +39,7 @@
       "ICE",
       "LYV",
       "NDAQ",
-      "REGN",
-      "VRSK"
+      "REGN"
     ],
     "rsi": [
       "BIIB"
