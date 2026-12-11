@@ -1,42 +1,47 @@
 {
-  "as_of": "2026-12-10",
+  "as_of": "2026-12-11",
   "lists": {
     "flipped": [
-      "GD"
+      "ABNB",
+      "GD",
+      "RTX",
+      "WELL"
     ],
-    "bears": [
-      "P"
-    ],
+    "bears": [],
     "rising": [
+      "AWK",
       "BIIB",
-      "DIS",
-      "ICE",
-      "REGN"
+      "LYV"
     ],
-    "dwm": [],
+    "dwm": [
+      "LYV",
+      "WELL"
+    ],
     "above": [
+      "AWK",
       "BIIB",
       "DIS",
       "FAST",
-      "GEN",
       "ICE",
+      "LYV",
       "NDAQ",
       "PANW",
       "REGN"
     ],
     "sma": [
       "ABNB",
+      "AWK",
       "BIIB",
-      "DIS",
       "FOX",
       "FOXA",
       "ICE",
       "LYV",
-      "NDAQ",
-      "REGN"
+      "RCL",
+      "VRSK"
     ],
     "rsi": [
-      "BIIB"
+      "BIIB",
+      "LYV"
     ]
   }
 }
