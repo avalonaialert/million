@@ -10,11 +10,9 @@
       "DASH"
     ],
     "rising": [
-      "AWK",
-      "LYV"
+      "AWK"
     ],
     "dwm": [
-      "LYV",
       "WELL"
     ],
     "above": [
@@ -26,15 +24,13 @@
     "sma": [
       "ABNB",
       "AWK",
-      "BIIB",
       "BR",
       "LYV",
       "VRSK",
       "WELL"
     ],
     "rsi": [
-      "BIIB",
-      "LYV"
+      "BIIB"
     ]
   }
 }
