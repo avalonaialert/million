@@ -2,7 +2,6 @@
   "as_of": "2026-12-15",
   "lists": {
     "flipped": [
-      "RTX",
       "VTR",
       "WELL"
     ],
@@ -10,22 +9,17 @@
       "ESS"
     ],
     "rising": [
-      "DIS",
-      "WELL"
+      "DIS"
     ],
     "dwm": [
-      "BIIB",
       "WELL"
     ],
     "above": [
-      "AWK",
       "BIIB",
       "DIS",
-      "LYV",
-      "WELL"
+      "LYV"
     ],
     "sma": [
-      "AWK",
       "DIS",
       "LYV",
       "WELL"
