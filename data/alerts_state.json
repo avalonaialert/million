@@ -1,32 +1,33 @@
 {
-  "as_of": "2026-12-14",
+  "as_of": "2026-12-15",
   "lists": {
     "flipped": [
-      "ABNB",
-      "FFIV",
+      "RTX",
+      "VTR",
       "WELL"
     ],
     "bears": [
-      "DASH"
+      "ESS"
     ],
     "rising": [
-      "AWK"
+      "DIS",
+      "WELL"
     ],
     "dwm": [
+      "BIIB",
       "WELL"
     ],
     "above": [
       "AWK",
       "BIIB",
+      "DIS",
       "LYV",
-      "REGN"
+      "WELL"
     ],
     "sma": [
-      "ABNB",
       "AWK",
-      "BR",
+      "DIS",
       "LYV",
-      "VRSK",
       "WELL"
     ],
     "rsi": [
