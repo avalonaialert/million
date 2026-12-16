@@ -1,24 +1,19 @@
 {
-  "as_of": "2026-12-15",
+  "as_of": "2026-12-16",
   "lists": {
     "flipped": [
-      "WELL"
+      "ANET",
+      "FFIV"
     ],
     "bears": [],
     "rising": [],
-    "dwm": [
-      "WELL"
-    ],
+    "dwm": [],
     "above": [
-      "BIIB",
       "LYV"
     ],
     "sma": [
-      "LYV",
-      "WELL"
+      "AMT"
     ],
-    "rsi": [
-      "BIIB"
-    ]
+    "rsi": []
   }
 }
