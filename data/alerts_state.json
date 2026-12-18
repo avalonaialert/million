@@ -18,7 +18,8 @@
       "ILMN",
       "IQV",
       "NTAP",
-      "SCHW"
+      "SCHW",
+      "VLO"
     ],
     "rising": [
       "PANW"
@@ -35,7 +36,6 @@
     "sma": [
       "AMT",
       "CCL",
-      "CDW",
       "CVNA",
       "PANW"
     ],
