@@ -3,19 +3,24 @@
   "lists": {
     "flipped": [
       "ANET",
+      "CRWD",
       "FFIV",
       "FTNT",
       "PANW",
-      "PLTR"
+      "PLTR",
+      "SOLV"
     ],
     "bears": [
       "AME",
       "DDOG",
       "DELL",
+      "DVA",
       "HPE",
+      "HUM",
       "ILMN",
       "IQV",
       "NTAP",
+      "SCHW",
       "VLO"
     ],
     "rising": [
@@ -33,7 +38,9 @@
     "sma": [
       "AMT",
       "CCL",
+      "CDW",
       "CVNA",
+      "DGX",
       "PANW"
     ],
     "rsi": [

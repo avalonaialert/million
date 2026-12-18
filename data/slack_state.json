@@ -1,19 +1,24 @@
 {
   "flipped": [
     "ANET",
+    "CRWD",
     "FFIV",
     "FTNT",
     "PANW",
-    "PLTR"
+    "PLTR",
+    "SOLV"
   ],
   "bears": [
     "AME",
     "DDOG",
     "DELL",
+    "DVA",
     "HPE",
+    "HUM",
     "ILMN",
     "IQV",
     "NTAP",
+    "SCHW",
     "VLO"
   ]
 }
