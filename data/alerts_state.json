@@ -1,29 +1,42 @@
 {
-  "as_of": "2026-12-17",
+  "as_of": "2026-12-18",
   "lists": {
     "flipped": [
       "ANET",
       "FFIV",
+      "FTNT",
       "PANW",
       "PLTR"
     ],
     "bears": [
+      "AME",
       "DDOG",
+      "DELL",
       "HPE",
       "ILMN",
       "IQV",
       "NTAP",
       "P"
     ],
-    "rising": [],
-    "dwm": [],
+    "rising": [
+      "PANW"
+    ],
+    "dwm": [
+      "PANW"
+    ],
     "above": [
+      "CDW",
       "MRNA",
       "PANW"
     ],
     "sma": [
-      "AMT"
+      "AMT",
+      "CCL",
+      "CVNA",
+      "PANW"
     ],
-    "rsi": []
+    "rsi": [
+      "PANW"
+    ]
   }
 }
