@@ -4,7 +4,6 @@
     "flipped": [
       "ANET",
       "CRWD",
-      "DGX",
       "FFIV",
       "FTNT",
       "P",
@@ -21,7 +20,9 @@
       "DVA",
       "HPE",
       "HUM",
+      "ILMN",
       "IQV",
+      "NTAP",
       "NUE",
       "NVDA",
       "SCHW",
@@ -29,14 +30,13 @@
       "ZBRA"
     ],
     "rising": [
-      "DGX",
       "PANW"
     ],
     "dwm": [
-      "DGX",
       "PANW"
     ],
     "above": [
+      "A",
       "CDW",
       "DGX",
       "MRNA",
@@ -47,7 +47,6 @@
       "CCL",
       "CDW",
       "CVNA",
-      "DGX",
       "META",
       "PANW"
     ],
