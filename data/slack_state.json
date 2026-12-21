@@ -9,14 +9,19 @@
     "SOLV"
   ],
   "bears": [
+    "AMD",
     "AME",
+    "DAL",
     "DDOG",
     "DELL",
+    "DVA",
     "HPE",
-    "ILMN",
+    "HUM",
     "IQV",
-    "NTAP",
+    "NUE",
+    "NVDA",
     "SCHW",
-    "VLO"
+    "VLO",
+    "ZBRA"
   ]
 }
