@@ -475,6 +475,7 @@ class Result:
     adx: float = float("nan")  # latest daily ADX
     adx_prev: float = float("nan")  # previous day's ADX
     psar: float = float("nan")  # latest Parabolic SAR
+    psar_ok: bool = False  # Heikin Ashi close above the Parabolic SAR (the filter without the ADX half)
     cycle: Cycle | None = None  # last Above VWAP · Rising run followed by a bearish flip
     reentry: bool = False  # in Bullish Re-entry today
     watch: "BearWatch | None" = None  # in Reversal Watch today
@@ -546,6 +547,7 @@ def analyze_frame(
     sma3 = ha["close"].rolling(3).mean().to_numpy()
     sma9 = ha["close"].rolling(9).mean().to_numpy()
     trend_ok, adx_values, sar = trend_filter_flags(ha)
+    psar_up = ha["close"].to_numpy(dtype=float) > sar  # NaN compares False
     st_up = rising_flags(line, direction)
     above = (direction == 1) & (line > upper)
     # Above VWAP · Rising on each day, without the global filter (Bullish Re-entry looks back
@@ -570,7 +572,7 @@ def analyze_frame(
             )
     trend = {
         "trend_ok": bool(trend_ok[-1]), "adx": float(adx_values[-1]),
-        "adx_prev": float(adx_values[-2]), "psar": float(sar[-1]), "cycle": cycle,
+        "adx_prev": float(adx_values[-2]), "psar": float(sar[-1]), "psar_ok": bool(psar_up[-1]), "cycle": cycle,
         # Bullish again after the bearish flip, with the Supertrend, ADX and PSAR all bullish today.
         "reentry": bool(cycle and cycle.bull_since and st_up[-1] and trend_ok[-1]),
         "watch": watch,
@@ -621,12 +623,13 @@ def analyze_frame(
             (name, kind): map_to_days(dates, tf_flags.get(name, {}).get(kind, {}), name == "weekly")
             for name in ("weekly", "monthly") for kind in ("st", "rsi")
         }
-        # Every list also requires the global ADX/PSAR filter on each of those days.
+        # Every list also requires the global ADX/PSAR filter on each of those days, except
+        # Multi-Timeframe Rising, which needs only the PSAR half (no ADX check).
         streaks = {
             "flipped": streak(trend_ok & st_up),  # within the current bull run, the Supertrend rising each day
             "rising": streak(trend_ok & rising),
             "above": streak(trend_ok & above),
-            "mtf": streak(trend_ok & st_up & tf_day["weekly", "st"] & tf_day["monthly", "st"]),
+            "mtf": streak(psar_up & st_up & tf_day["weekly", "st"] & tf_day["monthly", "st"]),
             "sma": streak(trend_ok & sma_condition_flags(ha["close"])),
             "rsi": streak(trend_ok & (daily_rsi > RSI_LEVEL) & (daily_rsi > daily_rsi_ma)
                           & tf_day["weekly", "rsi"] & tf_day["monthly", "rsi"]),
@@ -1401,7 +1404,7 @@ dialog.detail::backdrop { background: rgba(0,0,0,.55); }
       <div class="kpi-foot">%%DELTA%%</div>
     </button>
   </section>
-  <p class="filter-note">Every list shows only stocks whose daily ADX (14) is above yesterday&rsquo;s and whose close is above the Parabolic SAR (0.02 / 0.02 / 0.2), both on Heikin Ashi candles.</p>
+  <p class="filter-note">Every list shows only stocks whose daily ADX (14) is above yesterday&rsquo;s and whose close is above the Parabolic SAR (0.02 / 0.02 / 0.2), both on Heikin Ashi candles. Multi-Timeframe Rising uses only the Parabolic SAR condition (no ADX check).</p>
 
   <div class="main">
     <nav class="tabs" role="tablist" aria-orientation="vertical" aria-label="Lists">
@@ -2557,8 +2560,9 @@ def main() -> int:
     companies = json.loads(companies_path.read_text(encoding="utf-8")) if companies_path.exists() else {}
     rising = find_rising(signals)
     # Stocks whose Supertrend is rising on at least one timeframe; the page filters further.
+    # Multi-Timeframe Rising skips the ADX half of the global filter (PSAR only).
     mtfs = sorted(
-        (r.mtf for r in passing if r.mtf and any(v.rising for v in r.mtf.steps.values())),
+        (r.mtf for r in current if r.psar_ok and r.mtf and any(v.rising for v in r.mtf.steps.values())),
         key=lambda m: m.symbol,
     )
     # Chart data for every current stock, so the lookup box can chart any symbol.
