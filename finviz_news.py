@@ -120,10 +120,16 @@ def headlines(symbol: str, company: str = "", count: int = NEWS_COUNT) -> list[H
     return out
 
 
+def _is_finviz(url: str) -> bool:
+    return re.match(r"https?://([\w-]+\.)*finviz\.com(/|$)", url, re.I) is not None
+
+
 def slack_lines(symbol: str, company: str, escape) -> list[str]:
-    """Indented Slack mrkdwn lines, one per headline (escape = the caller's mrkdwn escaper)."""
+    """Indented Slack mrkdwn lines, one per headline (escape = the caller's mrkdwn escaper).
+    Headlines hosted on finviz.com are shown as plain text, with no link to Finviz."""
     return [
-        f"      ◦ <{h.url}|{escape(h.title)}>"
+        "      ◦ "
+        + (escape(h.title) if _is_finviz(h.url) else f"<{h.url}|{escape(h.title)}>")
         + (f" _({escape(h.source)}, {escape(h.when)})_" if h.source else f" _({escape(h.when)})_")
         for h in headlines(symbol, company)
     ]
