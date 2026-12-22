@@ -4,7 +4,6 @@
     "flipped": [
       "ANET",
       "CRWD",
-      "DGX",
       "FFIV",
       "FTNT",
       "NTAP",
@@ -27,7 +26,6 @@
       "MPC",
       "NUE",
       "PSX",
-      "SCHW",
       "VLO",
       "ZBRA"
     ],
@@ -35,7 +33,6 @@
       "PANW"
     ],
     "dwm": [
-      "DGX",
       "PANW",
       "WELL"
     ],
@@ -53,6 +50,7 @@
       "FOX",
       "FOXA",
       "PANW",
+      "TRGP",
       "WELL"
     ],
     "rsi": [
