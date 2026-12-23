@@ -2,7 +2,6 @@
   "as_of": "2026-12-23",
   "lists": {
     "flipped": [
-      "A",
       "ANET",
       "CRWD",
       "DGX",
@@ -30,7 +29,6 @@
       "NWS",
       "NWSA",
       "PSX",
-      "PYPL",
       "VEEV",
       "VLO"
     ],
@@ -40,7 +38,6 @@
       "WELL"
     ],
     "dwm": [
-      "A",
       "BIIB",
       "DGX",
       "MSI",
@@ -50,7 +47,6 @@
       "WELL"
     ],
     "above": [
-      "A",
       "CAH",
       "CDW",
       "CPAY",
@@ -64,7 +60,6 @@
     "sma": [
       "AMT",
       "BR",
-      "CCL",
       "COR",
       "CVNA",
       "FOX",
@@ -72,11 +67,13 @@
       "LYV",
       "PANW",
       "TMO",
+      "VRSK",
       "VRSN",
       "WELL"
     ],
     "rsi": [
-      "PANW"
+      "PANW",
+      "VRSN"
     ]
   }
 }
