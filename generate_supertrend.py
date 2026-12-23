@@ -402,6 +402,9 @@ class MultiTimeframe:
     sma_level: dict[int, float]  # latest value of each SMA
     rsi: dict[str, float]  # "d"/"w"/"m": RSI on daily/weekly/monthly Heikin Ashi close; "<tf>_ma": SMA of that RSI
     streak: dict[str, int] = field(default_factory=dict)  # tab key -> trading days in the list
+    # "d"/"w"/"m": SMA 3 of the Heikin Ashi close above the previous bar's on that timeframe
+    # (current week or month in progress); optional filters on Multi-Timeframe Rising.
+    sma3_up: dict[str, bool] = field(default_factory=dict)
 
     @property
     def rsi_conditions(self) -> dict[str, bool]:
@@ -585,6 +588,7 @@ def analyze_frame(
         recent = full.tail(MTF_DAILY_BARS)
         tf_close = {"weekly": np.array([]), "monthly": np.array([])}
         tf_rsi = {}  # "weekly"/"monthly" -> {period label: (RSI, SMA of RSI)} for the pop-up chart
+        sma3_up = {"d": bool(sma3[-1] > sma3[-2])}  # NaN compares False
         tf_flags = {}  # "weekly"/"monthly" -> {"st": {label: rising}, "rsi": {label: RSI > 70 and > SMA}}
         for name, rule in (("weekly", "W-FRI"), ("monthly", "ME")):
             bars = resample(recent, rule)
@@ -595,6 +599,8 @@ def analyze_frame(
             line_tf, dir_tf = supertrend(ha_tf, period, multiplier)
             steps[name] = trend_step(line_tf, dir_tf)
             tf_close[name] = ha_tf["close"].to_numpy()
+            sma3_tf = pd.Series(tf_close[name]).rolling(3).mean().to_numpy()
+            sma3_up[name[0]] = bool(sma3_tf[-1] > sma3_tf[-2])
             values = rsi(tf_close[name])
             ma = pd.Series(values).rolling(RSI_MA_PERIOD).mean().to_numpy()
             fmt = "%Y-%m-%d" if name == "weekly" else "%Y-%m"
@@ -642,6 +648,7 @@ def analyze_frame(
             chart=mini_chart(ha, line, direction, upper, years),
             **dict(zip(("sma_change", "sma_level"), sma_stats(ha["close"], SMA_PERIODS))),
             rsi={"d": rsi_d, "d_ma": rsi_d_ma, "w": rsi_w, "w_ma": rsi_w_ma, "m": rsi_m, "m_ma": rsi_m_ma},
+            sma3_up={k: sma3_up.get(k, False) for k in ("d", "w", "m")},
             **steps,
         )
     if direction[-1] != 1:
@@ -950,7 +957,8 @@ def render(
             trend_cell(m.weekly),
             trend_cell(m.monthly),
             f'<td class="spark-cell">{m.chart}</td>',
-        ], attrs="".join(f' data-{k}="{int(v.rising)}"' for k, v in m.steps.items()))
+        ], attrs="".join(f' data-{k}="{int(v.rising)}"' for k, v in m.steps.items())
+           + "".join(f' data-s3{k}="{int(v)}"' for k, v in m.sma3_up.items()))
         for m in mtfs
     ]
     mtf_all = sum(all(v.rising for v in m.steps.values()) for m in mtfs)
@@ -1510,6 +1518,12 @@ dialog.detail::backdrop { background: rgba(0,0,0,.55); }
             <label><input type="checkbox" class="tf-check" value="d" checked> Daily</label>
             <label><input type="checkbox" class="tf-check" value="w" checked> Weekly</label>
             <label><input type="checkbox" class="tf-check" value="m" checked> Monthly</label>
+          </fieldset>
+          <fieldset class="tf-filter" title="SMA 3 of the Heikin Ashi close above the previous bar's (current week or month in progress)">
+            <legend>SMA 3 rising on</legend>
+            <label><input type="checkbox" class="tf-check" value="s3d"> Daily</label>
+            <label><input type="checkbox" class="tf-check" value="s3w"> Weekly</label>
+            <label><input type="checkbox" class="tf-check" value="s3m"> Monthly</label>
           </fieldset>
           <div class="legend"><span><i style="color:var(--series);border-top-style:dashed"></i>Supertrend</span><span><i style="color:var(--band)"></i>VWAP band</span></div>
         </div>
@@ -2559,10 +2573,11 @@ def main() -> int:
     companies_path = args.data_dir / "companies.json"
     companies = json.loads(companies_path.read_text(encoding="utf-8")) if companies_path.exists() else {}
     rising = find_rising(signals)
-    # Stocks whose Supertrend is rising on at least one timeframe; the page filters further.
+    # Stocks whose Supertrend or SMA 3 is rising on at least one timeframe; the page filters further.
     # Multi-Timeframe Rising skips the ADX half of the global filter (PSAR only).
     mtfs = sorted(
-        (r.mtf for r in current if r.psar_ok and r.mtf and any(v.rising for v in r.mtf.steps.values())),
+        (r.mtf for r in current if r.psar_ok and r.mtf
+         and (any(v.rising for v in r.mtf.steps.values()) or any(r.mtf.sma3_up.values()))),
         key=lambda m: m.symbol,
     )
     # Chart data for every current stock, so the lookup box can chart any symbol.
