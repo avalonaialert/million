@@ -407,6 +407,12 @@ class MultiTimeframe:
     sma3_up: dict[str, bool] = field(default_factory=dict)
 
     @property
+    def default_ok(self) -> bool:
+        """Meets the Multi-Timeframe Rising tab's default filters: monthly Supertrend rising and
+        SMA 3 rising on the daily, weekly and monthly timeframes."""
+        return self.monthly.rising and all(self.sma3_up.get(k, False) for k in ("d", "w", "m"))
+
+    @property
     def rsi_conditions(self) -> dict[str, bool]:
         """Filter key -> met: r<tf> = RSI above 70, m<tf> = RSI above its SMA (tf = d, w or m)."""
         out = {}
@@ -612,7 +618,8 @@ def analyze_frame(
             labels = [label.strftime(fmt) for label in bars.index]
             tf_up = rising_flags(line_tf, dir_tf)
             rsi_ok = (values > RSI_LEVEL) & (values > ma)
-            tf_flags[name] = {"st": dict(zip(labels, tf_up)), "rsi": dict(zip(labels, rsi_ok))}
+            tf_flags[name] = {"st": dict(zip(labels, tf_up)), "rsi": dict(zip(labels, rsi_ok)),
+                              "s3": dict(zip(labels, rising_flags(sma3_tf)))}
         nan2 = (float("nan"), float("nan"))
         rsi_d, rsi_d_ma = rsi_stats(ha["close"].to_numpy())
         rsi_w, rsi_w_ma = rsi_stats(tf_close["weekly"]) if len(tf_close["weekly"]) else nan2
@@ -627,7 +634,7 @@ def analyze_frame(
         daily_rsi_ma = pd.Series(daily_rsi).rolling(RSI_MA_PERIOD).mean().to_numpy()
         tf_day = {
             (name, kind): map_to_days(dates, tf_flags.get(name, {}).get(kind, {}), name == "weekly")
-            for name in ("weekly", "monthly") for kind in ("st", "rsi")
+            for name in ("weekly", "monthly") for kind in ("st", "rsi", "s3")
         }
         # Every list also requires the global ADX/PSAR filter on each of those days, except
         # Multi-Timeframe Rising, which needs only the PSAR half (no ADX check).
@@ -635,7 +642,9 @@ def analyze_frame(
             "flipped": streak(trend_ok & st_up),  # within the current bull run, the Supertrend rising each day
             "rising": streak(trend_ok & rising),
             "above": streak(trend_ok & above),
-            "mtf": streak(psar_up & st_up & tf_day["weekly", "st"] & tf_day["monthly", "st"]),
+            # Multi-Timeframe Rising defaults: monthly Supertrend rising, SMA 3 rising on all three timeframes.
+            "mtf": streak(psar_up & tf_day["monthly", "st"] & rising_flags(sma3)
+                          & tf_day["weekly", "s3"] & tf_day["monthly", "s3"]),
             "sma": streak(trend_ok & sma_condition_flags(ha["close"])),
             "rsi": streak(trend_ok & (daily_rsi > RSI_LEVEL) & (daily_rsi > daily_rsi_ma)
                           & tf_day["weekly", "rsi"] & tf_day["monthly", "rsi"]),
@@ -961,7 +970,7 @@ def render(
            + "".join(f' data-s3{k}="{int(v)}"' for k, v in m.sma3_up.items()))
         for m in mtfs
     ]
-    mtf_all = sum(all(v.rising for v in m.steps.values()) for m in mtfs)
+    mtf_all = sum(m.default_ok for m in mtfs)
 
     sma_rows = [
         row(m.symbol, companies, [
@@ -999,7 +1008,7 @@ def render(
     tab_members = {
         "Bullish Re-entry": {r.signal.symbol: r.signal.streak.get("flipped", 0) for r in flipped},
         "Above VWAP \u00b7 Rising": {x.symbol: x.streak.get("rising", 0) for x in rising},
-        "Multi-Timeframe Rising": {m.symbol: m.streak.get("mtf", 0) for m in mtfs if all(v.rising for v in m.steps.values())},
+        "Multi-Timeframe Rising": {m.symbol: m.streak.get("mtf", 0) for m in mtfs if m.default_ok},
         "SMA Gaining": {m.symbol: m.streak.get("sma", 0) for m in smas if all(m.sma_conditions.values())},
         "RSI 70": {m.symbol: m.streak.get("rsi", 0) for m in rsis if all(m.rsi_conditions.values())},
     }
@@ -1515,15 +1524,15 @@ dialog.detail::backdrop { background: rgba(0,0,0,.55); }
           <input type="search" class="search" placeholder="Search" aria-label="Search symbol or company">
           <fieldset class="tf-filter">
             <legend>Rising on</legend>
-            <label><input type="checkbox" class="tf-check" value="d" checked> Daily</label>
-            <label><input type="checkbox" class="tf-check" value="w" checked> Weekly</label>
+            <label><input type="checkbox" class="tf-check" value="d"> Daily</label>
+            <label><input type="checkbox" class="tf-check" value="w"> Weekly</label>
             <label><input type="checkbox" class="tf-check" value="m" checked> Monthly</label>
           </fieldset>
           <fieldset class="tf-filter" title="SMA 3 of the Heikin Ashi close above the previous bar's (current week or month in progress)">
             <legend>SMA 3 rising on</legend>
-            <label><input type="checkbox" class="tf-check" value="s3d"> Daily</label>
-            <label><input type="checkbox" class="tf-check" value="s3w"> Weekly</label>
-            <label><input type="checkbox" class="tf-check" value="s3m"> Monthly</label>
+            <label><input type="checkbox" class="tf-check" value="s3d" checked> Daily</label>
+            <label><input type="checkbox" class="tf-check" value="s3w" checked> Weekly</label>
+            <label><input type="checkbox" class="tf-check" value="s3m" checked> Monthly</label>
           </fieldset>
           <div class="legend"><span><i style="color:var(--series);border-top-style:dashed"></i>Supertrend</span><span><i style="color:var(--band)"></i>VWAP band</span></div>
         </div>
@@ -2601,7 +2610,7 @@ def main() -> int:
         "flipped": sorted(r.signal.symbol for r in flipped),
         "bears": sorted(r.detail["sym"] for r in bears),
         "rising": sorted(s.symbol for s in rising),
-        "dwm": [m.symbol for m in mtfs if all(v.rising for v in m.steps.values())],
+        "dwm": [m.symbol for m in mtfs if m.default_ok],
         "above": sorted(s.symbol for s in signals),
         # SMA Gaining with its default filters: all six SMAs gaining and stacked 3 > 9 > 20 > 50 > 100 > 200.
         "sma": [m.symbol for m in smas if all(m.sma_conditions.values())],
