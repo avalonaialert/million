@@ -4,26 +4,27 @@
     "CRWD",
     "FFIV",
     "FTNT",
+    "NTAP",
     "P",
     "PANW",
     "PLTR"
   ],
   "bears": [
     "AME",
-    "CNC",
     "DASH",
-    "DDOG",
-    "DVA",
+    "HPE",
     "HPQ",
-    "HUM",
-    "ILMN",
     "IQV",
     "MNST",
     "MPC",
+    "NDSN",
+    "NSC",
     "NUE",
+    "NWS",
+    "NWSA",
     "PSX",
-    "SCHW",
-    "VLO",
-    "ZBRA"
+    "PYPL",
+    "VEEV",
+    "VLO"
   ]
 }

@@ -1,59 +1,78 @@
 {
-  "as_of": "2026-12-22",
+  "as_of": "2026-12-23",
   "lists": {
     "flipped": [
+      "A",
       "ANET",
       "CRWD",
+      "DGX",
       "FFIV",
       "FTNT",
       "NTAP",
+      "OKTA",
       "P",
       "PANW",
       "PLTR",
+      "SOLV",
       "WELL"
     ],
     "bears": [
       "AME",
-      "CNC",
       "DASH",
-      "DDOG",
-      "DVA",
+      "HPE",
       "HPQ",
-      "HUM",
-      "ILMN",
       "IQV",
       "MNST",
       "MPC",
+      "NDSN",
+      "NSC",
       "NUE",
+      "NWS",
+      "NWSA",
       "PSX",
-      "SCHW",
-      "VLO",
-      "ZBRA"
+      "PYPL",
+      "VEEV",
+      "VLO"
     ],
     "rising": [
-      "PANW"
+      "PANW",
+      "VRSN",
+      "WELL"
     ],
     "dwm": [
+      "A",
       "BIIB",
+      "DGX",
+      "MSI",
       "PANW",
+      "VRSN",
       "WAT",
       "WELL"
     ],
     "above": [
       "A",
+      "CAH",
       "CDW",
+      "CPAY",
+      "CRL",
       "DGX",
       "MRNA",
-      "PANW"
+      "PANW",
+      "VRSN",
+      "WELL"
     ],
     "sma": [
       "AMT",
+      "BR",
       "CCL",
+      "COR",
       "CVNA",
       "FOX",
       "FOXA",
+      "LYV",
       "PANW",
-      "TRGP",
+      "TMO",
+      "VRSN",
       "WELL"
     ],
     "rsi": [
