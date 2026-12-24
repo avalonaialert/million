@@ -11,22 +11,30 @@
     "PLTR"
   ],
   "bears": [
-    "AME",
+    "CNC",
+    "COP",
     "DASH",
+    "DE",
     "DELL",
+    "EXPD",
+    "FCX",
+    "GRMN",
     "HPE",
     "HPQ",
     "IQV",
+    "IVZ",
     "MNST",
     "MPC",
-    "NDSN",
     "NSC",
     "NUE",
     "NWS",
     "NWSA",
     "PSX",
     "PYPL",
+    "UNH",
     "VEEV",
-    "VLO"
+    "VLO",
+    "WST",
+    "XOM"
   ]
 }
