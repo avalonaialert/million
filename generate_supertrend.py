@@ -1433,6 +1433,7 @@ dialog.detail::backdrop { background: rgba(0,0,0,.55); }
       <button class="tab extra" role="tab" id="tab-rsi" aria-controls="panel-rsi" aria-selected="false" tabindex="-1">RSI 70 <span class="count" id="rsi-count">%%RSI_ALL%%</span></button>
       <button class="tab extra" role="tab" id="tab-combined" aria-controls="panel-combined" aria-selected="false" tabindex="-1">Combined <span class="count">%%COMBINED_COUNT%%</span></button>
       <button class="tab" role="tab" id="tab-signals" aria-controls="panel-signals" aria-selected="false" tabindex="-1">Above VWAP Band <span class="count" id="signals-count">%%COUNT%%</span></button>
+      <button class="tab" role="tab" id="tab-prob" aria-controls="panel-prob" aria-selected="false" tabindex="-1">5-Day Probability <span class="count">%%PROB_COUNT%%</span></button>
       <label class="more-tabs" title="Show Multi-Timeframe Rising, SMA Gaining, RSI 70 and Combined"><input type="checkbox" id="show-extra"> Show more tabs</label>
     </nav>
 
@@ -1696,7 +1697,7 @@ dialog.detail::backdrop { background: rgba(0,0,0,.55); }
           <div class="empty" hidden>No stocks</div>
         </div>
       </section>
-    </div>
+%%PROB_PANEL%%    </div>
   </div>
 </div>
 
@@ -2509,6 +2510,20 @@ def write_alert_email(
     path.with_suffix(".html").write_text("\n".join(parts) + "\n", encoding="utf-8")
 
 
+def add_probability_tab(page: str, data_dir: Path, companies: dict[str, str]) -> str:
+    """Fill in the 5-Day Probability tab (probability.py); the rest of the page never depends on it."""
+    try:
+        import probability
+
+        count, panel = probability.panel(probability.run(data_dir), companies, stock_cell, change_cell, row)
+        css = probability.PANEL_CSS
+    except Exception as exc:
+        print(f"5-Day Probability tab skipped: {exc}")
+        count, panel, css = "0", "", ""
+    return (page.replace("%%PROB_COUNT%%", count).replace("%%PROB_PANEL%%", panel)
+            .replace("</style>", css + "</style>", 1))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--data-dir", type=Path, default=Path("data"), help="CSV directory (default: data/)")
@@ -2604,6 +2619,7 @@ def main() -> int:
         signals, rising, signals_any_adx, find_rising(signals_any_adx), flipped, bears, mtfs, smas, rsis, details, companies, adx, history, watched, len(current), bullish,
         as_of, args.period, args.multiplier, args.vwap_band,
     )
+    page = add_probability_tab(page, args.data_dir, companies)
     args.output.write_text(page, encoding="utf-8")
 
     lists = {

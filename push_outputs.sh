@@ -5,7 +5,7 @@
 set -u
 cd "$(dirname "$0")"
 FILES=()
-for f in index.html data/signals.json data/alerts_state.json data/slack_state.json data/companies.json; do
+for f in index.html data/signals.json data/alerts_state.json data/slack_state.json data/companies.json data/prob_picks.json data/prob_backtest.json; do
   [ -e "$f" ] && FILES+=("$f")  # slack_state.json only exists after the first run that uses it
 done
 
