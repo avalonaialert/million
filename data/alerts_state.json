@@ -35,10 +35,12 @@
       "NWSA",
       "PSX",
       "SJM",
+      "UNH",
       "VEEV",
       "VLO",
       "WST",
-      "XOM"
+      "XOM",
+      "ZBRA"
     ],
     "rising": [
       "AMT",
@@ -49,6 +51,7 @@
       "CPAY",
       "CRL",
       "DGX",
+      "DLTR",
       "FTNT",
       "GEN",
       "ICE",
@@ -62,6 +65,7 @@
       "WELL"
     ],
     "dwm": [
+      "A",
       "ABBV",
       "BIIB",
       "BRK-B",
@@ -69,7 +73,9 @@
       "CPAY",
       "CRL",
       "DGX",
+      "DLTR",
       "DRI",
+      "EXPD",
       "GRMN",
       "HUM",
       "LH",
@@ -88,6 +94,7 @@
       "WELL"
     ],
     "above": [
+      "AJG",
       "AMT",
       "ANET",
       "BIIB",
@@ -97,6 +104,7 @@
       "CPAY",
       "CRL",
       "DGX",
+      "DLTR",
       "FTNT",
       "GEN",
       "ICE",
@@ -131,6 +139,7 @@
       "GEN",
       "HUM",
       "LYV",
+      "NUE",
       "OKTA",
       "P",
       "PANW",
