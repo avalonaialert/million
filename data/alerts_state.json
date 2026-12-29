@@ -4,6 +4,7 @@
     "flipped": [
       "ANET",
       "CRWD",
+      "DGX",
       "DOC",
       "FFIV",
       "FTNT",
@@ -21,19 +22,17 @@
     ],
     "bears": [
       "AME",
-      "DASH",
       "DDOG",
       "DELL",
-      "DVA",
       "EXPD",
       "FCX",
       "HPE",
       "HUM",
       "ILMN",
       "IQV",
-      "J",
       "MPC",
       "NSC",
+      "NWS",
       "PSX",
       "SJM",
       "UNH",
@@ -52,6 +51,7 @@
       "CPAY",
       "CRL",
       "CTAS",
+      "DGX",
       "DLTR",
       "FTNT",
       "GEN",
@@ -91,7 +91,6 @@
       "TRGP",
       "V",
       "VRSN",
-      "WAB",
       "WAT",
       "WELL"
     ],
@@ -118,6 +117,7 @@
       "OKTA",
       "PANW",
       "PLTR",
+      "RSG",
       "TMO",
       "V",
       "VRSN",
@@ -158,8 +158,7 @@
     ],
     "rsi": [
       "PANW",
-      "VRSN",
-      "WELL"
+      "VRSN"
     ]
   }
 }
