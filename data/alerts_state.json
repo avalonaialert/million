@@ -30,8 +30,7 @@
       "NSC",
       "OMC",
       "SJM",
-      "VEEV",
-      "ZBRA"
+      "VEEV"
     ],
     "rising": [
       "ABBV",
@@ -62,7 +61,6 @@
       "VRSN"
     ],
     "dwm": [
-      "A",
       "ABBV",
       "BDX",
       "BIIB",
@@ -87,7 +85,6 @@
     ],
     "above": [
       "ABBV",
-      "AJG",
       "AMGN",
       "ANET",
       "BIIB",
@@ -130,7 +127,6 @@
       "CTAS",
       "DG",
       "DGX",
-      "DHR",
       "DLTR",
       "DRI",
       "FOX",
