@@ -37,6 +37,7 @@
     ],
     "rising": [
       "ABBV",
+      "AMGN",
       "ANET",
       "BIIB",
       "BRK-B",
@@ -48,7 +49,6 @@
       "CSCO",
       "CTAS",
       "DGX",
-      "DLTR",
       "DRI",
       "FTNT",
       "GEN",
@@ -88,8 +88,7 @@
       "TMO",
       "TRGP",
       "V",
-      "VRSN",
-      "WAT"
+      "VRSN"
     ],
     "above": [
       "ABBV",
