@@ -8,28 +8,24 @@
     "NTAP",
     "OKTA",
     "P",
-    "PANW"
+    "PANW",
+    "PLTR"
   ],
   "bears": [
-    "AME",
+    "ALL",
+    "DAL",
     "DDOG",
-    "DELL",
     "EXPD",
-    "FCX",
-    "HPE",
     "HUM",
     "ILMN",
     "IQV",
-    "MPC",
+    "MMM",
     "NSC",
-    "NWS",
-    "PSX",
+    "NWSA",
+    "OMC",
     "SJM",
     "UNH",
     "VEEV",
-    "VLO",
-    "WST",
-    "XOM",
     "ZBRA"
   ]
 }
