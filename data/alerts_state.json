@@ -11,16 +11,15 @@
       "OKTA",
       "P",
       "PANW",
-      "PLTR",
       "PSX",
       "VLO"
     ],
     "bears": [
       "DDOG",
-      "DELL",
       "FCX",
       "HUM",
-      "MPC"
+      "MPC",
+      "VEEV"
     ],
     "rising": [
       "CAH",
@@ -31,16 +30,12 @@
       "FTNT",
       "GEN",
       "OKTA",
-      "PANW",
-      "PLTR",
-      "RSG"
+      "PANW"
     ],
     "dwm": [
       "CAH",
       "DGX",
-      "DRI",
       "HUM",
-      "MRNA",
       "NDAQ",
       "OKTA",
       "PANW",
@@ -63,8 +58,6 @@
       "OKTA",
       "PANW",
       "PLTR",
-      "RSG",
-      "TMO",
       "VRSN",
       "VTRS"
     ],
@@ -79,7 +72,6 @@
       "NDAQ",
       "OKTA",
       "PANW",
-      "RSG",
       "VRSN"
     ],
     "rsi": [
