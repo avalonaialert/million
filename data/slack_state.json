@@ -1,6 +1,5 @@
 {
   "flipped": [
-    "ANET",
     "CRWD",
     "FFIV",
     "FTNT",
@@ -12,17 +11,11 @@
     "PLTR"
   ],
   "bears": [
-    "ALL",
-    "DAL",
     "DDOG",
-    "EXPD",
+    "DELL",
+    "FCX",
     "HUM",
-    "ILMN",
-    "IQV",
-    "MMM",
-    "NSC",
-    "OMC",
-    "SJM",
+    "MPC",
     "VEEV"
   ]
 }
