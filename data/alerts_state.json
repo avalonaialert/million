@@ -26,10 +26,8 @@
       "VEEV"
     ],
     "rising": [
-      "BRK-B",
       "CAH",
       "CBOE",
-      "CDW",
       "CME",
       "CRWD",
       "CSCO",
@@ -44,13 +42,11 @@
       "VRSN"
     ],
     "dwm": [
-      "BRK-B",
       "CAH",
       "DGX",
       "DRI",
       "GRMN",
       "HUM",
-      "MCK",
       "MRNA",
       "MSI",
       "NDAQ",
@@ -61,7 +57,6 @@
     ],
     "above": [
       "ANET",
-      "BRK-B",
       "CAH",
       "CBOE",
       "CDW",
@@ -73,8 +68,6 @@
       "DGX",
       "FTNT",
       "GEN",
-      "ICE",
-      "MCK",
       "MRNA",
       "NDAQ",
       "OKTA",
@@ -87,22 +80,16 @@
       "WELL"
     ],
     "sma": [
-      "BRK-B",
       "CAH",
       "CBOE",
-      "CDW",
       "CME",
-      "COR",
       "CRWD",
       "DGX",
-      "FOX",
       "FOXA",
       "GEN",
       "HUM",
-      "MCK",
       "MRNA",
       "NDAQ",
-      "NUE",
       "OKTA",
       "PANW",
       "RSG",
@@ -111,7 +98,6 @@
     ],
     "rsi": [
       "FTNT",
-      "OKTA",
       "PANW",
       "VRSN"
     ]
