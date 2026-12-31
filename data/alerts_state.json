@@ -7,9 +7,7 @@
       "DGX",
       "FFIV",
       "FTNT",
-      "GD",
       "GEN",
-      "NTAP",
       "OKTA",
       "P",
       "PANW",
@@ -22,37 +20,30 @@
       "DELL",
       "FCX",
       "HUM",
-      "MPC",
-      "VEEV"
+      "MPC"
     ],
     "rising": [
       "CAH",
       "CBOE",
       "CME",
       "CRWD",
-      "CSCO",
       "DGX",
       "FTNT",
       "GEN",
-      "NDAQ",
       "OKTA",
       "PANW",
       "PLTR",
-      "RSG",
-      "VRSN"
+      "RSG"
     ],
     "dwm": [
       "CAH",
       "DGX",
       "DRI",
-      "GRMN",
       "HUM",
       "MRNA",
-      "MSI",
       "NDAQ",
       "OKTA",
       "PANW",
-      "TRGP",
       "VRSN"
     ],
     "above": [
@@ -64,7 +55,6 @@
       "CRL",
       "CRWD",
       "CSCO",
-      "CTAS",
       "DGX",
       "FTNT",
       "GEN",
@@ -76,8 +66,7 @@
       "RSG",
       "TMO",
       "VRSN",
-      "VTRS",
-      "WELL"
+      "VTRS"
     ],
     "sma": [
       "CAH",
@@ -85,15 +74,12 @@
       "CME",
       "CRWD",
       "DGX",
-      "FOXA",
       "GEN",
       "HUM",
-      "MRNA",
       "NDAQ",
       "OKTA",
       "PANW",
       "RSG",
-      "TRGP",
       "VRSN"
     ],
     "rsi": [
